@@ -4,12 +4,53 @@ import { AnimatePresence, motion } from "motion/react";
 import { Check, EyeOff, Users } from "lucide-react";
 import { useState } from "react";
 import { Avatar, PassScreen } from "@/components/game/PassScreen";
+import { TourStage } from "@/components/tour/Tour";
 import { GlassButton } from "@/components/ui/GlassButton";
+import { defineCopy, useCopy } from "@/lib/i18n";
 import { playSound } from "@/lib/sound";
-import { TEAM_LABEL } from "@/lib/games/teams";
+import { COMMON } from "@/lib/strings";
 import type { CbPlayer } from "@/lib/games/codebreakers/engine";
 
+const COPY = defineCopy({
+  en: {
+    spymaster: "Spymaster",
+    guesser: "Guesser",
+    spyNote: "Only you see the key. Give one word clues.",
+    guesserNote: "Listen to the clues and pick cards with your team.",
+    hide: "Hide and pass on",
+    eyebrow: "Secret role",
+    hold: "Hold to see your role",
+    other: "Choose another player",
+    title: "Secret roles",
+    sub: "Tap your name, then hold.",
+    seen: "Seen",
+    view: "Tap to view",
+    begin: "Begin the game",
+    skip: "Skip and begin",
+    count: (n: number, total: number) => `${n} of ${total} seen`,
+  },
+  id: {
+    spymaster: "Spymaster",
+    guesser: "Penebak",
+    spyNote: "Hanya kamu yang melihat kunci. Beri petunjuk satu kata.",
+    guesserNote: "Dengarkan petunjuk dan pilih kartu bersama timmu.",
+    hide: "Tutup dan oper",
+    eyebrow: "Peran rahasia",
+    hold: "Tahan untuk melihat peran",
+    other: "Pilih pemain lain",
+    title: "Peran rahasia",
+    sub: "Ketuk namamu, lalu tahan.",
+    seen: "Sudah",
+    view: "Ketuk untuk lihat",
+    begin: "Mulai permainan",
+    skip: "Lewati dan mulai",
+    count: (n: number, total: number) => `${n} dari ${total} sudah lihat`,
+  },
+});
+
 function RoleCard({ player, onHide }: { player: CbPlayer; onHide: () => void }) {
+  const t = useCopy(COPY);
+  const c = useCopy(COMMON);
   const red = player.team === "red";
   const spy = player.role === "spymaster";
   return (
@@ -30,18 +71,14 @@ function RoleCard({ player, onHide }: { player: CbPlayer; onHide: () => void }) 
           <svg viewBox="0 0 100 100" className="relative h-28 w-28 drop-shadow-[0_8px_16px_rgba(0,0,0,.4)]" aria-hidden>
             <use href={red ? "#nk-kitsune" : "#nk-wave"} />
           </svg>
-          <p className="relative mt-5 font-condensed text-xs font-semibold uppercase tracking-[0.3em] text-ivory/80">{TEAM_LABEL[player.team]}</p>
-          <p className="relative mt-1 font-display text-3xl font-semibold text-ivory">{spy ? "Spymaster" : "Guesser"}</p>
+          <p className="relative mt-5 font-condensed text-xs font-semibold uppercase tracking-[0.3em] text-ivory/80">{c.team[player.team]}</p>
+          <p className="relative mt-1 font-display text-3xl font-semibold text-ivory">{spy ? t.spymaster : t.guesser}</p>
         </motion.div>
       </div>
-      <p className="mx-auto mt-8 max-w-sm text-haze">
-        {spy
-          ? "You alone will see the secret key. Give one word clues that lead your team to its cards and away from the Assassin."
-          : "Listen to your Spymaster's clues, debate with your team, and tap the cards you believe in."}
-      </p>
+      <p className="mx-auto mt-8 max-w-xs text-balance text-haze">{spy ? t.spyNote : t.guesserNote}</p>
       <div className="mt-8 w-full max-w-sm">
         <GlassButton variant="primary" size="lg" className="w-full" icon={<EyeOff className="h-4 w-4" />} onClick={onHide}>
-          Hide and pass on
+          {t.hide}
         </GlassButton>
       </div>
     </div>
@@ -60,6 +97,7 @@ export function RoleReveal({
   onSeen: (id: string) => void;
   onDone: () => void;
 }) {
+  const t = useCopy(COPY);
   const [viewing, setViewing] = useState<{ id: string; open: boolean } | null>(null);
   const player = viewing ? players.find((p) => p.id === viewing.id) : null;
   const allSeen = players.every((p) => seen.includes(p.id));
@@ -80,28 +118,27 @@ export function RoleReveal({
             <PassScreen
               name={player.name}
               team={null}
-              eyebrow="Secret role"
-              holdLabel="Hold to see your role"
+              eyebrow={t.eyebrow}
+              holdLabel={t.hold}
               onReveal={() => {
                 playSound("reveal");
                 setViewing({ id: player.id, open: true });
               }}
               footer={
                 <button type="button" className="text-sm text-haze underline-offset-4 hover:text-ivory hover:underline" onClick={() => setViewing(null)}>
-                  Choose another player
+                  {t.other}
                 </button>
               }
             />
           )}
         </motion.div>
       ) : (
-        <motion.div key="grid" className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-5 py-10" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+        <motion.div key="grid" className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-8 sm:px-5 sm:py-10" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
           <div className="text-center">
-            <p className="eyebrow">Phase one</p>
-            <h2 className="mt-3 font-display text-3xl font-semibold sm:text-4xl">Secret roles</h2>
-            <p className="mx-auto mt-3 max-w-md text-haze">Pass the phone around. Each player taps their own name and holds to see their role.</p>
+            <h2 className="font-display text-3xl font-semibold sm:text-4xl">{t.title}</h2>
+            <p className="mx-auto mt-2 max-w-md text-haze">{t.sub}</p>
           </div>
-          <ul className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <ul data-tour="roles" className="mt-8 grid grid-cols-2 gap-2.5 sm:mt-10 sm:grid-cols-3 sm:gap-3">
             {players.map((p, i) => {
               const done = seen.includes(p.id);
               return (
@@ -119,7 +156,7 @@ export function RoleReveal({
                     <Avatar name={p.name} size="md" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold text-ivory">{p.name}</span>
-                      <span className="block text-xs text-haze">{done ? "Role seen" : "Tap to view"}</span>
+                      <span className="block text-xs text-haze">{done ? t.seen : t.view}</span>
                     </span>
                     {done && <Check className="h-4 w-4 text-gold" />}
                   </button>
@@ -128,13 +165,12 @@ export function RoleReveal({
             })}
           </ul>
           <div className="mt-auto flex flex-col items-center gap-3 pt-10">
-            <GlassButton variant="primary" size="lg" className="w-full max-w-sm" icon={<Users className="h-4 w-4" />} onClick={onDone}>
-              {allSeen ? "Begin the game" : "Skip and begin"}
+            <GlassButton data-tour="roles-begin" variant="primary" size="lg" className="w-full max-w-sm" icon={<Users className="h-4 w-4" />} onClick={onDone}>
+              {allSeen ? t.begin : t.skip}
             </GlassButton>
-            <p className="text-xs text-dusk">
-              {seen.length} of {players.length} players have seen their role.
-            </p>
+            <p className="text-xs text-dusk">{t.count(seen.length, players.length)}</p>
           </div>
+          <TourStage game="codebreakers" stage="roles" />
         </motion.div>
       )}
     </AnimatePresence>

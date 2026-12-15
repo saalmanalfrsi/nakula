@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { TIME } from "./strings";
 
 /**
  * Current time rounded to the minute, safe for rendering: the server and the
@@ -37,21 +38,26 @@ export function useNow(): number {
   return useSyncExternalStore(subscribe, getSnapshot, () => 0);
 }
 
-export function timeAgo(at: number, current: number): string {
+type TimeCopy = (typeof TIME)['en'];
+
+export function timeAgo(at: number, current: number, t: TimeCopy = TIME.en): string {
   if (!current) return "";
   const min = Math.max(0, Math.round((current - at) / 60000));
-  if (min < 1) return "Just now";
-  if (min < 60) return `${min} min ago`;
+  if (min < 1) return t.justNow;
+  if (min < 60) return t.minutesAgo(min);
   const h = Math.round(min / 60);
-  if (h < 24) return `${h} h ago`;
+  if (h < 24) return t.hoursAgo(h);
   const d = Math.round(h / 24);
-  if (d < 7) return d === 1 ? "Yesterday" : `${d} days ago`;
-  return new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  if (d < 7) return d === 1 ? t.yesterday : t.daysAgo(d);
+  return new Date(at).toLocaleDateString(t.locale, { month: "short", day: "numeric" });
 }
 
-export function greetingFor(hour: number): string {
-  if (hour < 5) return "Still awake";
-  if (hour < 12) return "Good morning";
-  if (hour < 18) return "Good afternoon";
-  return "Good evening";
+export type GreetingKey = keyof TimeCopy["greeting"];
+
+export function greetingFor(hour: number): GreetingKey {
+  if (hour < 4) return "night";
+  if (hour < 11) return "morning";
+  if (hour < 15) return "midday";
+  if (hour < 18) return "afternoon";
+  return "evening";
 }

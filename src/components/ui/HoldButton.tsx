@@ -4,7 +4,9 @@ import { animate, motion, useMotionValue, useTransform } from "motion/react";
 import { Fingerprint } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
 import { playSound } from "@/lib/sound";
+import { useCopy } from "@/lib/i18n";
 import { haptic } from "@/lib/settings";
+import { COMMON } from "@/lib/strings";
 
 /**
  * Press and hold to confirm. Used before any screen that shows secret
@@ -12,7 +14,7 @@ import { haptic } from "@/lib/settings";
  */
 export function HoldButton({
   onComplete,
-  label = "Hold to reveal",
+  label,
   duration = 900,
   variant = "primary",
   className = "",
@@ -25,6 +27,8 @@ export function HoldButton({
   className?: string;
   icon?: React.ReactNode;
 }) {
+  const t = useCopy(COMMON);
+  const text = label ?? t.holdToReveal;
   const progress = useMotionValue(0);
   const width = useTransform(progress, (p) => `${p * 100}%`);
   const raf = useRef<number | null>(null);
@@ -88,8 +92,8 @@ export function HoldButton({
       onKeyUp={(e) => {
         if (e.key === " " || e.key === "Enter") stop();
       }}
-      aria-label={`${label}. Press and hold.`}
-      style={{ WebkitTouchCallout: "none" }}
+      aria-label={`${text}. ${t.pressAndHold}.`}
+      style={{ WebkitTouchCallout: "none", touchAction: "none" }}
     >
       <motion.span
         aria-hidden
@@ -97,7 +101,7 @@ export function HoldButton({
         style={{ width }}
       />
       {icon ?? <Fingerprint className="h-5 w-5" aria-hidden />}
-      <span>{label}</span>
+      <span>{text}</span>
     </button>
   );
 }

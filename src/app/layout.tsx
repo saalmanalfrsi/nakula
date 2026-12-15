@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Barlow_Condensed, Cinzel, Manrope } from "next/font/google";
 import { SvgSprite } from "@/components/art/SvgSprite";
 import { Providers } from "@/components/Providers";
+import { INTRO_BOOT_SCRIPT, LANG_BOOT_SCRIPT } from "@/lib/boot";
 import "./globals.css";
 
 const cinzel = Cinzel({
@@ -58,13 +59,11 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-const introScript = `try{if(sessionStorage.getItem('nakula:intro')){document.documentElement.dataset.intro='seen'}}catch(e){}`;
-
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${cinzel.variable} ${manrope.variable} ${barlow.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: introScript }} />
+        <script dangerouslySetInnerHTML={{ __html: INTRO_BOOT_SCRIPT + LANG_BOOT_SCRIPT }} />
       </head>
       <body className="grain min-h-full">
         <SvgSprite />

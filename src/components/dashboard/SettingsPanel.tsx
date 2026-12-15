@@ -4,12 +4,54 @@ import { Trash2, Volume1, Volume2, VolumeX } from "lucide-react";
 import { useState } from "react";
 import { Field, Segmented, Toggle } from "@/components/ui/controls";
 import { GlassButton } from "@/components/ui/GlassButton";
+import { LangToggle } from "@/components/ui/LangToggle";
 import { Modal } from "@/components/ui/Modal";
+import { defineCopy, useCopy } from "@/lib/i18n";
 import { updateSettings, useSettings, type MotionPreference } from "@/lib/settings";
 import { playSound } from "@/lib/sound";
 import { clearHistory, useHistory } from "@/lib/stats";
+import { COMMON } from "@/lib/strings";
+
+const COPY = defineCopy({
+  en: {
+    sound: "Sound effects",
+    volume: "Volume",
+    ambient: "Ambient music",
+    haptics: "Vibration",
+    motion: "Motion",
+    motionOptions: { system: "System", reduced: "Reduced", full: "Full" } as Record<MotionPreference, string>,
+    history: "Game history",
+    saved: (n: number) => `${n} games saved`,
+    nothing: "Nothing saved yet",
+    reset: "Reset",
+    confirmTitle: "Reset all history?",
+    careful: "Careful",
+    confirmBody: "Finished games and the leaderboard are removed from this device. Settings stay.",
+    keep: "Keep history",
+    resetAll: "Reset history",
+  },
+  id: {
+    sound: "Efek suara",
+    volume: "Volume",
+    ambient: "Musik latar",
+    haptics: "Getar",
+    motion: "Animasi",
+    motionOptions: { system: "Sistem", reduced: "Sedikit", full: "Penuh" },
+    history: "Riwayat game",
+    saved: (n: number) => `${n} game tersimpan`,
+    nothing: "Belum ada yang tersimpan",
+    reset: "Hapus",
+    confirmTitle: "Hapus semua riwayat?",
+    careful: "Perhatian",
+    confirmBody: "Game yang selesai dan papan peringkat dihapus dari perangkat ini. Pengaturan tetap.",
+    keep: "Simpan riwayat",
+    resetAll: "Hapus riwayat",
+  },
+});
 
 export function SettingsPanel() {
+  const t = useCopy(COPY);
+  const c = useCopy(COMMON);
   const settings = useSettings();
   const history = useHistory();
   const [confirm, setConfirm] = useState(false);
@@ -17,10 +59,14 @@ export function SettingsPanel() {
 
   return (
     <div className="space-y-6">
-      <Toggle checked={settings.sound} onChange={(v) => updateSettings({ sound: v })} label="Sound effects" description="Soft koto plucks, bells and drums for every action." />
+      <Field label={c.language}>
+        <LangToggle />
+      </Field>
+
+      <Toggle checked={settings.sound} onChange={(v) => updateSettings({ sound: v })} label={t.sound} />
 
       <div className={settings.sound ? "" : "pointer-events-none opacity-40"}>
-        <Field label="Volume" hint={`${Math.round(settings.volume * 100)}%`}>
+        <Field label={t.volume} hint={`${Math.round(settings.volume * 100)}%`}>
           <div className="flex items-center gap-3">
             <VolIcon className="h-5 w-5 shrink-0 text-lavender" aria-hidden />
             <input
@@ -33,50 +79,41 @@ export function SettingsPanel() {
               onPointerUp={() => playSound("select")}
               onKeyUp={() => playSound("select")}
               className="range w-full"
-              aria-label="Volume"
+              aria-label={t.volume}
               style={{ "--fill": `${settings.volume * 100}%` } as React.CSSProperties}
             />
           </div>
         </Field>
       </div>
 
-      <Toggle
-        checked={settings.ambient}
-        onChange={(v) => updateSettings({ ambient: v })}
-        label="Ambient music"
-        description="A quiet generative melody while you play. Off by default."
-      />
-      <Toggle checked={settings.haptics} onChange={(v) => updateSettings({ haptics: v })} label="Vibration" description="Gentle taps on phones that support it." />
+      <Toggle checked={settings.ambient} onChange={(v) => updateSettings({ ambient: v })} label={t.ambient} />
+      <Toggle checked={settings.haptics} onChange={(v) => updateSettings({ haptics: v })} label={t.haptics} />
 
-      <Field label="Motion">
+      <Field label={t.motion}>
         <Segmented<MotionPreference>
-          label="Motion"
+          label={t.motion}
           value={settings.motion}
           onChange={(v) => updateSettings({ motion: v })}
-          options={[
-            { value: "system", label: "System", hint: "Follow device" },
-            { value: "reduced", label: "Reduced", hint: "Calm" },
-            { value: "full", label: "Full", hint: "Every effect" },
-          ]}
+          options={(["system", "reduced", "full"] as const).map((value) => ({ value, label: t.motionOptions[value] }))}
         />
       </Field>
 
       <div className="hairline" />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-[0.95rem] font-semibold text-ivory">Game history</p>
-          <p className="text-sm text-haze">{history.length ? `${history.length} games saved on this device.` : "Nothing saved yet."}</p>
+          <p className="text-[0.95rem] font-semibold text-ivory">{t.history}</p>
+          <p className="text-sm text-haze">{history.length ? t.saved(history.length) : t.nothing}</p>
         </div>
         <GlassButton variant="danger" size="sm" icon={<Trash2 className="h-4 w-4" />} disabled={!history.length} onClick={() => setConfirm(true)}>
-          Reset
+          {t.reset}
         </GlassButton>
       </div>
 
-      <Modal open={confirm} onClose={() => setConfirm(false)} title="Reset all history?" eyebrow="Careful">
-        <p className="text-haze">This removes every finished game and the leaderboard from this device. Your settings stay as they are.</p>
+      <Modal open={confirm} onClose={() => setConfirm(false)} title={t.confirmTitle} eyebrow={t.careful}>
+        <p className="text-haze">{t.confirmBody}</p>
         <div className="mt-6 flex flex-col gap-3 sm:flex-row">
           <GlassButton variant="secondary" className="flex-1" onClick={() => setConfirm(false)}>
-            Keep history
+            {t.keep}
           </GlassButton>
           <GlassButton
             variant="danger"
@@ -87,7 +124,7 @@ export function SettingsPanel() {
               setConfirm(false);
             }}
           >
-            Reset history
+            {t.resetAll}
           </GlassButton>
         </div>
       </Modal>

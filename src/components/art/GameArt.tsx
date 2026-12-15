@@ -1,5 +1,6 @@
 "use client";
 
+import { defineCopy, useCopy } from "@/lib/i18n";
 import type { GameId } from "@/lib/games/registry";
 import { Blossoms } from "./scene-parts";
 import { useUid } from "./useUid";
@@ -11,7 +12,23 @@ import { useUid } from "./useUid";
 
 const VB = "0 0 300 400";
 
-function Frame({ children, label }: { children: React.ReactNode; label: string }) {
+const LABELS = defineCopy({
+  en: {
+    codebreakers: "Codebreakers key art: fanned cards beneath a glowing fox mask",
+    cipher: "Cipher key art: an ink scroll with four numbered sigils",
+    impostor: "The Impostor key art: a row of masks, one hiding an oni",
+    resonance: "Resonance key art: a moon gate dial over the sea",
+  } as Record<GameId, string>,
+  id: {
+    codebreakers: "Ilustrasi Codebreakers: kartu berjajar di bawah topeng rubah bercahaya",
+    cipher: "Ilustrasi Cipher: gulungan tinta dengan empat simbol bernomor",
+    impostor: "Ilustrasi The Impostor: deretan topeng, salah satunya oni",
+    resonance: "Ilustrasi Resonance: dial gerbang bulan di atas laut",
+  },
+});
+
+function Frame({ children, art }: { children: React.ReactNode; art: GameId }) {
+  const label = useCopy(LABELS)[art];
   return (
     <svg viewBox={VB} preserveAspectRatio="xMidYMid slice" className="h-full w-full" role="img" aria-label={label}>
       {children}
@@ -37,7 +54,7 @@ function CardShape({ x, y, w, h, rot, u, glow = false }: { x: number; y: number;
 function CodebreakersArt() {
   const u = useUid("cb");
   return (
-    <Frame label="Codebreakers key art: fanned cards beneath a glowing fox mask">
+    <Frame art="codebreakers">
       <defs>
         <linearGradient id={`${u}bg`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#1d1038" />
@@ -96,7 +113,7 @@ function CipherArt() {
     { x: 228, n: "4" },
   ];
   return (
-    <Frame label="Cipher key art: an ink scroll with four numbered sigils">
+    <Frame art="cipher">
       <defs>
         <linearGradient id={`${u}bg`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#0f1636" />
@@ -176,7 +193,7 @@ function Mask({ x, y, s = 1, oni = false }: { x: number; y: number; s?: number; 
 function ImpostorArt() {
   const u = useUid("im");
   return (
-    <Frame label="The Impostor key art: a row of masks, one hiding an oni">
+    <Frame art="impostor">
       <defs>
         <linearGradient id={`${u}bg`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#170a1f" />
@@ -234,7 +251,7 @@ function ResonanceArt() {
     return `M${cx} ${cy}L${(cx + R * Math.cos(t0)).toFixed(1)} ${(cy + R * Math.sin(t0)).toFixed(1)}A${R} ${R} 0 0 1 ${(cx + R * Math.cos(t1)).toFixed(1)} ${(cy + R * Math.sin(t1)).toFixed(1)}Z`;
   };
   return (
-    <Frame label="Resonance key art: a moon gate dial over the sea">
+    <Frame art="resonance">
       <defs>
         <linearGradient id={`${u}bg`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#1c1033" />

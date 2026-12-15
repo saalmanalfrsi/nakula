@@ -4,7 +4,9 @@ import { AnimatePresence, motion } from "motion/react";
 import { Crown, Shuffle } from "lucide-react";
 import { Stepper } from "@/components/ui/controls";
 import { GlassButton } from "@/components/ui/GlassButton";
+import { defineCopy, useCopy } from "@/lib/i18n";
 import { cryptoRng } from "@/lib/random";
+import { COMMON } from "@/lib/strings";
 import { playSound } from "@/lib/sound";
 import {
   balanceTeams,
@@ -14,10 +16,28 @@ import {
   otherTeam,
   resizeRoster,
   setLeader,
-  TEAM_LABEL,
   type RosterPlayer,
   type Team,
 } from "@/lib/games/teams";
+
+const COPY = defineCopy({
+  en: {
+    balance: "Shuffle teams",
+    nameOf: (n: number) => `Name of player ${n}`,
+    onTeam: (name: string, team: string) => `${name} is on the ${team}. Tap to switch.`,
+    isLeader: (name: string, role: string) => `${name} is the ${role}`,
+    makeLeader: (name: string, role: string) => `Make ${name} the ${role}`,
+    member: "Guesser",
+  },
+  id: {
+    balance: "Acak tim",
+    nameOf: (n: number) => `Nama pemain ${n}`,
+    onTeam: (name: string, team: string) => `${name} ada di ${team}. Ketuk untuk pindah.`,
+    isLeader: (name: string, role: string) => `${name} adalah ${role}`,
+    makeLeader: (name: string, role: string) => `Jadikan ${name} ${role}`,
+    member: "Penebak",
+  },
+});
 
 /** Deterministic starting roster, safe to render on the server. */
 export function defaultRoster(count = 4): RosterPlayer[] {
@@ -39,19 +59,23 @@ export function RosterEditor({
   min,
   max,
   leaderLabel,
+  memberLabel,
 }: {
   players: RosterPlayer[];
   onChange: (next: RosterPlayer[]) => void;
   min: number;
   max: number;
   leaderLabel?: string;
+  memberLabel?: string;
 }) {
   const counts = { red: players.filter((p) => p.team === "red").length, blue: players.filter((p) => p.team === "blue").length };
+  const t = useCopy(COPY);
+  const c = useCopy(COMMON);
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <Stepper label="Players" value={players.length} min={min} max={max} onChange={(n) => onChange(resizeRoster(players, n, cryptoRng()))} />
+        <Stepper label={c.players} value={players.length} min={min} max={max} onChange={(n) => onChange(resizeRoster(players, n, cryptoRng()))} />
         <GlassButton
           size="sm"
           variant="ghost"
@@ -59,7 +83,7 @@ export function RosterEditor({
           sound="flip"
           onClick={() => onChange(balanceTeams(players, cryptoRng()))}
         >
-          Balance teams
+          {t.balance}
         </GlassButton>
       </div>
 
@@ -70,7 +94,7 @@ export function RosterEditor({
             className={`rounded-xl border px-3 py-2 ${team === "red" ? "border-red-team/30 bg-red-deep/20" : "border-blue-team/30 bg-blue-deep/20"}`}
           >
             <p className={`font-condensed text-xs font-semibold uppercase tracking-[0.25em] ${team === "red" ? "text-red-team" : "text-blue-team"}`}>
-              {TEAM_LABEL[team]}
+              {c.team[team]}
             </p>
             <motion.p key={counts[team]} initial={{ scale: 1.3 }} animate={{ scale: 1 }} className="font-display text-xl">
               {counts[team]}
@@ -79,7 +103,7 @@ export function RosterEditor({
         ))}
       </div>
 
-      <ul className="space-y-2">
+      <ul className="space-y-2" data-tour="players">
         <AnimatePresence initial={false}>
           {players.map((p, i) => (
             <motion.li
@@ -104,17 +128,17 @@ export function RosterEditor({
                   className={`flex h-11 w-[4.6rem] shrink-0 items-center justify-center rounded-xl font-condensed text-xs font-semibold uppercase tracking-[0.2em] transition-colors ${
                     p.team === "red" ? "bg-red-team/80 text-ink" : "bg-blue-team/80 text-ink"
                   }`}
-                  aria-label={`${p.name || `Player ${i + 1}`} is on the ${TEAM_LABEL[p.team]}. Tap to switch.`}
+                  aria-label={t.onTeam(p.name || c.player(i + 1), c.team[p.team])}
                 >
-                  {p.team}
+                  {c.teamShort[p.team]}
                 </button>
                 <input
                   value={p.name}
                   maxLength={MAX_NAME_LENGTH}
                   onChange={(e) => onChange(players.map((x) => (x.id === p.id ? { ...x, name: e.target.value } : x)))}
                   onBlur={(e) => onChange(players.map((x) => (x.id === p.id ? { ...x, name: cleanName(e.target.value) } : x)))}
-                  placeholder={`Player ${i + 1}`}
-                  aria-label={`Name of player ${i + 1}`}
+                  placeholder={c.player(i + 1)}
+                  aria-label={t.nameOf(i + 1)}
                   className="h-11 min-w-0 flex-1 rounded-xl bg-transparent px-2 text-base text-ivory placeholder:text-haze/50 focus:bg-ink/40 focus:outline-none"
                   autoComplete="off"
                   enterKeyHint="next"
@@ -122,19 +146,20 @@ export function RosterEditor({
                 {leaderLabel && (
                   <button
                     type="button"
+                    data-tour={i === 0 ? "leader" : undefined}
                     onClick={() => {
                       playSound("select");
                       onChange(setLeader(players, p.id));
                     }}
                     aria-pressed={p.leader}
-                    aria-label={p.leader ? `${p.name || `Player ${i + 1}`} is the ${leaderLabel}` : `Make ${p.name || `Player ${i + 1}`} the ${leaderLabel}`}
+                    aria-label={p.leader ? t.isLeader(p.name || c.player(i + 1), leaderLabel) : t.makeLeader(p.name || c.player(i + 1), leaderLabel)}
                     className={`flex h-11 shrink-0 items-center gap-1.5 rounded-xl px-3 transition-all duration-300 ${
                       p.leader ? "bg-gold/20 text-gold" : "text-haze/50 hover:bg-ink/40 hover:text-haze"
                     }`}
                   >
                     <Crown className={`h-4 w-4 ${p.leader ? "fill-gold/40" : ""}`} />
                     <span className="hidden font-condensed text-[0.7rem] font-semibold uppercase tracking-[0.15em] sm:inline">
-                      {p.leader ? leaderLabel : "Guesser"}
+                      {p.leader ? leaderLabel : (memberLabel ?? t.member)}
                     </span>
                   </button>
                 )}
@@ -159,10 +184,12 @@ export function NameList({
   min: number;
   max: number;
 }) {
+  const t = useCopy(COPY);
+  const c = useCopy(COMMON);
   return (
     <div className="space-y-5">
       <Stepper
-        label="Players"
+        label={c.players}
         value={names.length}
         min={min}
         max={max}
@@ -173,7 +200,7 @@ export function NameList({
           onChange(next);
         }}
       />
-      <ul className="grid gap-2 sm:grid-cols-2">
+      <ul className="grid gap-2 sm:grid-cols-2" data-tour="players">
         <AnimatePresence initial={false}>
           {names.map((p, i) => (
             <motion.li key={p.id} layout initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }}>
@@ -184,8 +211,8 @@ export function NameList({
                   maxLength={MAX_NAME_LENGTH}
                   onChange={(e) => onChange(names.map((x) => (x.id === p.id ? { ...x, name: e.target.value } : x)))}
                   onBlur={(e) => onChange(names.map((x) => (x.id === p.id ? { ...x, name: cleanName(e.target.value) } : x)))}
-                  placeholder={`Player ${i + 1}`}
-                  aria-label={`Name of player ${i + 1}`}
+                  placeholder={c.player(i + 1)}
+                  aria-label={t.nameOf(i + 1)}
                   className="h-12 min-w-0 flex-1 bg-transparent text-base text-ivory placeholder:text-haze/50 focus:outline-none"
                   autoComplete="off"
                 />

@@ -7,16 +7,21 @@ import { DealOverlay } from "@/components/game/DealOverlay";
 import { GameShell } from "@/components/game/GameShell";
 import { LobbyFrame } from "@/components/game/LobbyFrame";
 import { PassScreen } from "@/components/game/PassScreen";
-import { formatDuration, ResultsActions, ResultsHero, ResultsSection, Stat } from "@/components/game/ResultsParts";
+import { ResultsActions, ResultsHero, ResultsSection, Stat, useDuration } from "@/components/game/ResultsParts";
 import { defaultRoster, RosterEditor } from "@/components/game/RosterEditor";
 import { useGameSession, usePersistentState } from "@/components/game/useGameSession";
 import { useLater } from "@/components/game/useLater";
 import { useGate } from "@/components/transitions/Gate";
+import { TourStage } from "@/components/tour/Tour";
 import { Field, Segmented, Toggle } from "@/components/ui/controls";
 import { GlassButton } from "@/components/ui/GlassButton";
+import { defineCopy, getLang, useCopy } from "@/lib/i18n";
 import { cryptoRng } from "@/lib/random";
 import { playSound } from "@/lib/sound";
 import { recordGame } from "@/lib/stats";
+import { COMMON } from "@/lib/strings";
+import { pickFresh } from "@/lib/games/fresh";
+import { SPECTRA_BY_LANG } from "@/lib/games/resonance/spectra";
 import { finalizeNames, otherTeam, TEAM_LABEL, TEAMS, validateTeams, type RosterPlayer, type Team } from "@/lib/games/teams";
 import {
   currentSeer,
@@ -39,6 +44,90 @@ interface ResLobby {
   settings: ResSettings;
 }
 
+/** Cards dealt per match. The deck reshuffles if a long game runs through it. */
+const DECK_SIZE = 30;
+
+const COPY = defineCopy({
+  en: {
+    seer: (team: string) => `${team} Seer`,
+    hides: (name: string) => `${name}, the target hides here`,
+    redraw: "Draw another card",
+    clue: "Your clue",
+    placeholder: "A thing, a name, a feeling",
+    give: "Give clue",
+    said: (team: string, name: string) => `${team} · ${name} said`,
+    lock: "Lock the dial",
+    rivalCall: "Rival call",
+    leftOrRight: (team: string) => `${team}, left or right?`,
+    rivalNote: (l: string, r: string) => `Closer to ${l} or to ${r}?`,
+    left: "Left",
+    right: "Right",
+    skip: "Skip the call",
+    points: { 4: "Bullseye", 3: "So close", 2: "In the zone", 0: "Off the mark" } as Record<number, string>,
+    clueWas: (clue: string) => `The clue was ${clue}`,
+    called: (team: string, side: string) => `${team} called ${side}.`,
+    steal: "They steal a point.",
+    noSteal: "No steal on a bullseye.",
+    wrong: "Wrong call.",
+    sides: { left: "left", right: "right" } as Record<"left" | "right", string>,
+    inTune: "Perfectly in tune",
+    finalScore: (r: number, b: number) => `Final score ${r} to ${b}.`,
+    bullseyes: "Bullseyes",
+    closest: "Closest read",
+    to: (l: string, r: string) => `${l} to ${r}`,
+    scored: (team: string, n: number) => `${team} scored ${n}`,
+    everyTurn: "Every turn",
+    rivalPlus: "rival +1",
+    hint: "4 to 12",
+    ready: (n: number) => `${n} players ready`,
+    goal: "Points to win",
+    rivalCalls: "Rival calls",
+    handoff: (turn: number, team: string) => `Turn ${turn} · ${team} Seer`,
+    onlyYou: (name: string) => `Only ${name} looks at the next screen.`,
+    holdTarget: "Hold to see the target",
+    dealing: "Tuning the dial",
+  },
+  id: {
+    seer: (team: string) => `Peramal ${team}`,
+    hides: (name: string) => `${name}, targetnya di sini`,
+    redraw: "Ambil kartu lain",
+    clue: "Petunjukmu",
+    placeholder: "Benda, nama, perasaan",
+    give: "Kirim petunjuk",
+    said: (team: string, name: string) => `${team} · kata ${name}`,
+    lock: "Kunci dial",
+    rivalCall: "Tebakan lawan",
+    leftOrRight: (team: string) => `${team}, kiri atau kanan?`,
+    rivalNote: (l: string, r: string) => `Lebih dekat ke ${l} atau ke ${r}?`,
+    left: "Kiri",
+    right: "Kanan",
+    skip: "Lewati",
+    points: { 4: "Tepat sasaran", 3: "Nyaris", 2: "Masuk zona", 0: "Meleset" },
+    clueWas: (clue: string) => `Petunjuknya ${clue}`,
+    called: (team: string, side: string) => `${team} memilih ${side}.`,
+    steal: "Mereka mencuri satu poin.",
+    noSteal: "Tidak bisa mencuri dari tepat sasaran.",
+    wrong: "Tebakan salah.",
+    sides: { left: "kiri", right: "kanan" },
+    inTune: "Selaras sempurna",
+    finalScore: (r: number, b: number) => `Skor akhir ${r} lawan ${b}.`,
+    bullseyes: "Tepat sasaran",
+    closest: "Tebakan terdekat",
+    to: (l: string, r: string) => `${l} ke ${r}`,
+    scored: (team: string, n: number) => `${team} dapat ${n}`,
+    everyTurn: "Semua giliran",
+    rivalPlus: "lawan +1",
+    hint: "4 sampai 12",
+    ready: (n: number) => `${n} pemain siap`,
+    goal: "Skor untuk menang",
+    rivalCalls: "Tebakan lawan",
+    handoff: (turn: number, team: string) => `Giliran ${turn} · Peramal ${team}`,
+    onlyYou: (name: string) => `Hanya ${name} yang boleh melihat layar berikutnya.`,
+    holdTarget: "Tahan untuk melihat target",
+    dealing: "Menyetel dial",
+  },
+});
+
 const DEFAULT_LOBBY: ResLobby = { players: defaultRoster(4), settings: DEFAULT_RES_SETTINGS };
 
 function safeLobby(v: ResLobby): ResLobby {
@@ -53,35 +142,36 @@ function safeLobby(v: ResLobby): ResLobby {
 
 const teamText = (t: Team) => (t === "red" ? "text-red-team" : "text-blue-team");
 
-function Scoreboard({ state }: { state: PublicRes }) {
+function Scoreboard({ state, tour }: { state: PublicRes; tour?: boolean }) {
+  const c = useCopy(COMMON);
   const goal = state.settings.goal;
   return (
-    <div className="flex items-stretch justify-between gap-2">
-      {TEAMS.map((t) => {
-        const pct = Math.min(100, (state.scores[t] / goal) * 100);
-        const active = state.currentTeam === t;
+    <div data-tour={tour ? "score" : undefined} className="flex items-stretch justify-between gap-2">
+      {TEAMS.map((side) => {
+        const pct = Math.min(100, (state.scores[side] / goal) * 100);
+        const active = state.currentTeam === side;
         return (
           <div
-            key={t}
+            key={side}
             className={`relative flex flex-1 items-center gap-3 overflow-hidden rounded-2xl border px-3 py-2 sm:max-w-[260px] sm:px-4 ${
-              t === "red" ? "border-red-team/40 bg-red-deep/20" : "flex-row-reverse border-blue-team/40 bg-blue-deep/20 text-right"
+              side === "red" ? "border-red-team/40 bg-red-deep/20" : "flex-row-reverse border-blue-team/40 bg-blue-deep/20 text-right"
             } ${active ? "" : "opacity-70"}`}
           >
             <motion.span
               aria-hidden
-              className={`absolute inset-y-0 ${t === "red" ? "left-0 bg-red-team/15" : "right-0 bg-blue-team/15"}`}
+              className={`absolute inset-y-0 ${side === "red" ? "left-0 bg-red-team/15" : "right-0 bg-blue-team/15"}`}
               initial={false}
               animate={{ width: `${pct}%` }}
               transition={{ type: "spring", stiffness: 90, damping: 18 }}
             />
             <svg viewBox="0 0 100 100" className="relative h-8 w-8 shrink-0" aria-hidden>
-              <use href={t === "red" ? "#nk-kitsune" : "#nk-wave"} />
+              <use href={side === "red" ? "#nk-kitsune" : "#nk-wave"} />
             </svg>
             <div className="relative min-w-0">
-              <p className={`font-condensed text-[0.62rem] font-semibold uppercase tracking-[0.2em] ${teamText(t)}`}>{TEAM_LABEL[t]}</p>
+              <p className={`font-condensed text-[0.62rem] font-semibold uppercase tracking-[0.2em] ${teamText(side)}`}>{c.team[side]}</p>
               <p className="font-display text-xl leading-tight text-ivory">
-                <motion.span key={state.scores[t]} initial={{ y: -10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="inline-block">
-                  {state.scores[t]}
+                <motion.span key={state.scores[side]} initial={{ y: -10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="inline-block">
+                  {state.scores[side]}
                 </motion.span>
                 <span className="text-sm text-dusk"> / {goal}</span>
               </p>
@@ -96,27 +186,30 @@ function Scoreboard({ state }: { state: PublicRes }) {
 function SeerView({ state, onClue, onRedraw, onHide }: { state: ResState; onClue: (c: string) => void; onRedraw: () => void; onHide: () => void }) {
   const team = state.currentTeam;
   const seer = currentSeer(state);
+  const t = useCopy(COPY);
+  const c = useCopy(COMMON);
   const [clue, setClue] = useState("");
   return (
     <div className="mx-auto w-full max-w-2xl px-4 pb-[calc(env(safe-area-inset-bottom)+24px)] pt-5 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className={`eyebrow ${teamText(team)}`}>{TEAM_LABEL[team]} Seer</p>
-          <p className="mt-1 font-display text-2xl text-ivory">{seer.name}, the target hides here</p>
+          <p className={`eyebrow ${teamText(team)}`}>{t.seer(c.teamShort[team])}</p>
+          <p className="mt-1 font-display text-2xl text-ivory">{t.hides(seer.name)}</p>
         </div>
         <span className="flex items-center gap-2 rounded-full border border-ember/40 bg-ember/10 px-3 py-1.5 text-xs text-ember">
-          <ShieldAlert className="h-3.5 w-3.5" /> Private screen
+          <ShieldAlert className="h-3.5 w-3.5" /> {c.privateScreen}
         </span>
       </div>
-      <div className="mt-6">
+      <div data-tour="dial" className="mt-6">
         <Dial value={state.target} target={state.target} left={state.spectrum.left} right={state.spectrum.right} />
       </div>
       <div className="mt-3 flex justify-center">
-        <GlassButton variant="ghost" size="sm" icon={<RefreshCw className="h-4 w-4" />} sound="flip" onClick={onRedraw}>
-          Draw another card
+        <GlassButton data-tour="redraw" variant="ghost" size="sm" icon={<RefreshCw className="h-4 w-4" />} sound="flip" onClick={onRedraw}>
+          {t.redraw}
         </GlassButton>
       </div>
       <form
+        data-tour="clue"
         className="panel mt-5 rounded-3xl p-4 sm:p-6"
         onSubmit={(e) => {
           e.preventDefault();
@@ -126,30 +219,28 @@ function SeerView({ state, onClue, onRedraw, onHide }: { state: ResState; onClue
         }}
       >
         <label htmlFor="res-clue" className="font-condensed text-xs font-semibold uppercase tracking-[0.25em] text-lavender">
-          Your clue
+          {t.clue}
         </label>
         <input
           id="res-clue"
           value={clue}
           onChange={(e) => setClue(e.target.value)}
           maxLength={40}
-          placeholder="A thing, a name, a feeling"
+          placeholder={t.placeholder}
           autoComplete="off"
           enterKeyHint="send"
           className="field mt-2 !text-xl"
         />
-        <p className="mt-2 text-xs text-dusk">
-          Something that sits right at the target between {state.spectrum.left} and {state.spectrum.right}. No numbers.
-        </p>
         <div className="mt-5 flex flex-col gap-3 sm:flex-row">
           <GlassButton type="submit" variant={team === "red" ? "red" : "blue"} size="lg" className="flex-1" disabled={!clue.trim()} sound={false} icon={<Send className="h-4 w-4" />}>
-            Give clue
+            {t.give}
           </GlassButton>
           <GlassButton type="button" variant="ghost" size="lg" icon={<EyeOff className="h-4 w-4" />} onClick={onHide}>
-            Hide
+            {c.hide}
           </GlassButton>
         </div>
       </form>
+      <TourStage game="resonance" stage="seer" />
     </div>
   );
 }
@@ -157,13 +248,13 @@ function SeerView({ state, onClue, onRedraw, onHide }: { state: ResState; onClue
 function GuessView({ state, onDial, onLock }: { state: PublicRes; onDial: (v: number) => void; onLock: () => void }) {
   const team = state.currentTeam;
   const seer = currentSeer(state);
+  const t = useCopy(COPY);
+  const c = useCopy(COMMON);
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 pb-[calc(env(safe-area-inset-bottom)+20px)] pt-4 sm:px-6">
       <Scoreboard state={state} />
       <div className="mt-6 text-center">
-        <p className={`eyebrow ${teamText(team)}`}>
-          {TEAM_LABEL[team]} · {seer.name} said
-        </p>
+        <p className={`eyebrow ${teamText(team)}`}>{t.said(c.team[team], seer.name)}</p>
         <motion.p
           className="mt-2 font-display text-4xl font-semibold text-ivory sm:text-5xl"
           initial={{ opacity: 0, scale: 0.9, letterSpacing: "0.2em" }}
@@ -171,52 +262,61 @@ function GuessView({ state, onDial, onLock }: { state: PublicRes; onDial: (v: nu
         >
           {state.clue}
         </motion.p>
-        <p className="mt-2 text-sm text-haze">Drag the needle or use the arrow keys. {seer.name} stays silent.</p>
       </div>
-      <div className="mt-6 flex flex-1 items-center">
+      <div data-tour="dial" className="mt-6 flex flex-1 items-center">
         <Dial value={state.dial} onChange={onDial} interactive left={state.spectrum.left} right={state.spectrum.right} />
       </div>
-      <GlassButton variant={team === "red" ? "red" : "blue"} size="lg" className="mt-6 w-full" icon={<Lock className="h-4 w-4" />} sound="reveal" onClick={onLock}>
-        Lock the dial
+      <GlassButton
+        data-tour="lock"
+        variant={team === "red" ? "red" : "blue"}
+        size="lg"
+        className="mt-6 w-full"
+        icon={<Lock className="h-4 w-4" />}
+        sound="reveal"
+        onClick={onLock}
+      >
+        {t.lock}
       </GlassButton>
+      <TourStage game="resonance" stage="guess" />
     </div>
   );
 }
 
 function RivalView({ state, onCall }: { state: PublicRes; onCall: (c: "left" | "right" | null) => void }) {
   const rival = otherTeam(state.currentTeam);
+  const t = useCopy(COPY);
+  const c = useCopy(COMMON);
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 pb-[calc(env(safe-area-inset-bottom)+20px)] pt-4 sm:px-6">
       <Scoreboard state={state} />
       <div className="mt-6 text-center">
-        <p className={`eyebrow ${teamText(rival)}`}>Rival call</p>
-        <h2 className="mt-2 font-display text-3xl font-semibold">{TEAM_LABEL[rival]}, left or right?</h2>
-        <p className="mx-auto mt-2 max-w-md text-sm text-haze">
-          Is the true target further toward {state.spectrum.left} or toward {state.spectrum.right}? A correct call steals a point unless they hit the center.
-        </p>
+        <p className={`eyebrow ${teamText(rival)}`}>{t.rivalCall}</p>
+        <h2 className="mt-2 text-balance font-display text-3xl font-semibold">{t.leftOrRight(c.team[rival])}</h2>
+        <p className="mx-auto mt-2 max-w-md text-sm text-haze">{t.rivalNote(state.spectrum.left, state.spectrum.right)}</p>
       </div>
       <div className="mt-6 flex flex-1 items-center">
         <Dial value={state.dial} left={state.spectrum.left} right={state.spectrum.right} />
       </div>
-      <div className="mt-6 grid grid-cols-2 gap-3">
+      <div data-tour="call" className="mt-6 grid grid-cols-2 gap-3">
         <GlassButton variant={rival === "red" ? "red" : "blue"} size="lg" icon={<ArrowLeft className="h-4 w-4" />} onClick={() => onCall("left")}>
-          Left
+          {t.left}
         </GlassButton>
         <GlassButton variant={rival === "red" ? "red" : "blue"} size="lg" iconRight={<ArrowRight className="h-4 w-4" />} onClick={() => onCall("right")}>
-          Right
+          {t.right}
         </GlassButton>
       </div>
-      <button type="button" className="mx-auto mt-4 text-sm text-haze underline-offset-4 hover:text-ivory hover:underline" onClick={() => onCall(null)}>
-        Skip the call
+      <button type="button" className="mx-auto mt-4 min-h-11 px-3 text-sm text-haze underline-offset-4 hover:text-ivory hover:underline" onClick={() => onCall(null)}>
+        {t.skip}
       </button>
+      <TourStage game="resonance" stage="rival" />
     </div>
   );
 }
 
-const POINT_TEXT: Record<number, string> = { 4: "Bullseye", 3: "So close", 2: "In the zone", 0: "Off the mark" };
-
 function RevealView({ state, result, onContinue }: { state: PublicRes; result: ResTurn; onContinue: () => void }) {
   const later = useLater();
+  const t = useCopy(COPY);
+  const c = useCopy(COMMON);
   const [shown, setShown] = useState(false);
   useEffect(() => {
     playSound("whoosh");
@@ -228,9 +328,9 @@ function RevealView({ state, result, onContinue }: { state: PublicRes; result: R
   const rival = otherTeam(result.team);
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 pb-[calc(env(safe-area-inset-bottom)+20px)] pt-4 sm:px-6">
-      <Scoreboard state={state} />
+      <Scoreboard state={state} tour />
       <div className="mt-6 text-center">
-        <p className={`eyebrow ${teamText(result.team)}`}>The clue was {result.clue}</p>
+        <p className={`eyebrow ${teamText(result.team)}`}>{t.clueWas(result.clue)}</p>
       </div>
       <div className="mt-4">
         <Dial value={result.dial} target={result.target} revealDelay={0.5} left={result.spectrum.left} right={result.spectrum.right} />
@@ -239,11 +339,11 @@ function RevealView({ state, result, onContinue }: { state: PublicRes; result: R
         {shown && (
           <motion.div className="mt-6 text-center" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: "spring", stiffness: 200, damping: 14 }}>
             <p className="font-display text-5xl font-semibold text-gold text-glow">+{result.points}</p>
-            <p className="mt-1 font-condensed text-sm uppercase tracking-[0.3em] text-ivory">{POINT_TEXT[result.points]}</p>
+            <p className="mt-1 font-condensed text-sm uppercase tracking-[0.3em] text-ivory">{t.points[result.points]}</p>
             {result.rivalCall && (
               <p className="mt-3 text-sm text-haze">
-                {TEAM_LABEL[rival]} called {result.rivalCall}.{" "}
-                {result.rivalPoint ? <span className="text-gold">They steal a point.</span> : result.points === 4 ? "No steal on a bullseye." : "Wrong call."}
+                {t.called(c.team[rival], t.sides[result.rivalCall])}{" "}
+                {result.rivalPoint ? <span className="text-gold">{t.steal}</span> : result.points === 4 ? t.noSteal : t.wrong}
               </p>
             )}
           </motion.div>
@@ -251,9 +351,10 @@ function RevealView({ state, result, onContinue }: { state: PublicRes; result: R
       </AnimatePresence>
       <motion.div className="mt-auto pt-6" initial={{ opacity: 0 }} animate={{ opacity: shown ? 1 : 0 }}>
         <GlassButton variant="primary" size="lg" className="w-full" disabled={!shown} sound="turn" onClick={onContinue}>
-          Continue
+          {c.continue}
         </GlassButton>
       </motion.div>
+      {shown && <TourStage game="resonance" stage="reveal" />}
     </div>
   );
 }
@@ -269,6 +370,9 @@ function ResResults({
   onLobby: () => void;
   onDashboard: () => void;
 }) {
+  const t = useCopy(COPY);
+  const c = useCopy(COMMON);
+  const formatDuration = useDuration();
   if (state.phase.kind !== "over") return null;
   const winner = state.phase.winner;
   const duration = Math.round(((state.endedAt ?? state.startedAt) - state.startedAt) / 1000);
@@ -283,50 +387,48 @@ function ResResults({
             <use href={winner === "red" ? "#nk-kitsune" : "#nk-wave"} />
           </svg>
         }
-        eyebrow="Perfectly in tune"
-        title={`${TEAM_LABEL[winner]} wins`}
+        eyebrow={t.inTune}
+        title={c.wins(c.team[winner])}
         titleClass={teamText(winner)}
-        subtitle={`Final score ${state.scores.red} to ${state.scores.blue}.`}
+        subtitle={t.finalScore(state.scores.red, state.scores.blue)}
       />
       <div className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Stat icon={<Trophy className="h-5 w-5" />} label="Red" value={state.scores.red} />
-        <Stat icon={<Trophy className="h-5 w-5" />} label="Blue" value={state.scores.blue} />
-        <Stat icon={<Target className="h-5 w-5" />} label="Bullseyes" value={bulls} />
-        <Stat icon={<Sparkles className="h-5 w-5" />} label="Time" value={formatDuration(duration)} />
+        <Stat icon={<Trophy className="h-5 w-5" />} label={c.teamShort.red} value={state.scores.red} />
+        <Stat icon={<Trophy className="h-5 w-5" />} label={c.teamShort.blue} value={state.scores.blue} />
+        <Stat icon={<Target className="h-5 w-5" />} label={t.bullseyes} value={bulls} />
+        <Stat icon={<Sparkles className="h-5 w-5" />} label={c.time} value={formatDuration(duration)} />
       </div>
       {best && (
-        <ResultsSection title="Closest read">
+        <ResultsSection title={t.closest}>
           <div className="panel rounded-2xl p-4 text-center">
-            <p className="text-sm text-haze">
-              {best.spectrum.left} to {best.spectrum.right}
-            </p>
+            <p className="text-sm text-haze">{t.to(best.spectrum.left, best.spectrum.right)}</p>
             <p className="mt-1 font-display text-2xl text-ivory">{best.clue}</p>
-            <p className={`mt-1 text-sm ${teamText(best.team)}`}>
-              {TEAM_LABEL[best.team]} scored {best.points}
-            </p>
+            <p className={`mt-1 text-sm ${teamText(best.team)}`}>{t.scored(c.team[best.team], best.points)}</p>
           </div>
         </ResultsSection>
       )}
-      <ResultsSection title="Every turn">
+      <ResultsSection title={t.everyTurn}>
         <ol className="space-y-2">
           {state.results.map((r) => (
             <li key={r.turn} className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-lavender/10 bg-ink/40 px-4 py-2.5 text-sm">
               <span className={`h-2 w-2 rounded-full ${r.team === "red" ? "bg-red-team" : "bg-blue-team"}`} aria-hidden />
               <span className="min-w-0 flex-1 text-haze">
-                {r.spectrum.left} to {r.spectrum.right}: <span className="text-ivory">{r.clue}</span>
+                {t.to(r.spectrum.left, r.spectrum.right)}: <span className="text-ivory">{r.clue}</span>
               </span>
               <span className="font-display text-gold">+{r.points}</span>
-              {r.rivalPoint && <span className="text-xs text-haze">rival +1</span>}
+              {r.rivalPoint && <span className="text-xs text-haze">{t.rivalPlus}</span>}
             </li>
           ))}
         </ol>
       </ResultsSection>
-      <ResultsActions onRematch={onRematch} onLobby={onLobby} onDashboard={onDashboard} rematchLabel="Play again" />
+      <ResultsActions onRematch={onRematch} onLobby={onLobby} onDashboard={onDashboard} />
     </div>
   );
 }
 
 export function ResonanceApp() {
+  const t = useCopy(COPY);
+  const c = useCopy(COMMON);
   const gate = useGate();
   const later = useLater();
   const [stored, setLobby] = usePersistentState<ResLobby>("res:lobby", DEFAULT_LOBBY);
@@ -343,8 +445,12 @@ export function ResonanceApp() {
     setDealing(true);
     playSound("whoosh");
     later(() => {
-      const players = finalizeNames(roster).map((p) => ({ id: p.id, name: p.name, team: p.team }));
-      start(createResonance({ players, settings, rng: cryptoRng(), now: Date.now() }));
+      const rng = cryptoRng();
+      const lang = getLang();
+      const players = finalizeNames(roster, COMMON[lang].player).map((p) => ({ id: p.id, name: p.name, team: p.team }));
+      // A fresh slice of the deck each match, skipping cards seen lately.
+      const spectra = pickFresh(`res:${lang}`, SPECTRA_BY_LANG[lang], DECK_SIZE, rng, (s) => `${s.left}|${s.right}`);
+      start(createResonance({ players, settings, spectra, rng, now: Date.now() }));
       setDealing(false);
     }, 1300);
   };
@@ -359,6 +465,8 @@ export function ResonanceApp() {
       durationSec: Math.round(((state.endedAt ?? state.startedAt) - state.startedAt) / 1000),
       winnerLabel: TEAM_LABEL[winner],
       winnerTeam: winner,
+      winnerKey: winner,
+      outcome: { code: "res", winner, score: state.scores[winner], rival: state.scores[otherTeam(winner)] },
       players: state.players.map((p) => p.name),
       winners: teamPlayers(state, winner).map((p) => p.name),
       summary: `${TEAM_LABEL[winner]} won ${state.scores[winner]} to ${state.scores[otherTeam(winner)]}.`,
@@ -381,34 +489,33 @@ export function ResonanceApp() {
     screen = <div className="flex-1" />;
   } else if (!state) {
     key = "lobby";
+    const lobbyProblem = validateTeams(lobby.players);
     screen = (
       <LobbyFrame
         gameId="resonance"
-        playersHint="4 to 12 players"
-        footnote="Tap a team badge to switch teams. Every player takes a turn as Seer."
-        error={validateTeams(lobby.players)}
-        ready={`${lobby.players.length} players ready. First to ${lobby.settings.goal} points wins.`}
+        playersHint={t.hint}
+        error={lobbyProblem ? c.needPlayers(c.team[lobbyProblem.team], lobbyProblem.min) : null}
+        ready={t.ready(lobby.players.length)}
         onStart={() => launch(lobby.players, lobby.settings)}
         players={<RosterEditor players={lobby.players} onChange={(p) => setLobby({ ...lobby, players: p })} min={4} max={12} />}
         settings={
           <>
-            <Field label="Points to win">
+            <Field label={t.goal}>
               <Segmented
-                label="Points to win"
+                label={t.goal}
                 value={lobby.settings.goal}
                 onChange={(v) => setLobby({ ...lobby, settings: { ...lobby.settings, goal: v } })}
                 options={[
-                  { value: 7, label: "Quick", hint: "7 points" },
-                  { value: 10, label: "Classic", hint: "10 points" },
-                  { value: 15, label: "Epic", hint: "15 points" },
+                  { value: 7, label: "7" },
+                  { value: 10, label: "10" },
+                  { value: 15, label: "15" },
                 ]}
               />
             </Field>
             <Toggle
               checked={lobby.settings.rivalCall}
               onChange={(v) => setLobby({ ...lobby, settings: { ...lobby.settings, rivalCall: v } })}
-              label="Rival calls"
-              description="After each guess the other team calls left or right to steal a point."
+              label={t.rivalCalls}
             />
           </>
         }
@@ -421,15 +528,18 @@ export function ResonanceApp() {
         const seer = currentSeer(state);
         key = `handoff-${state.turn}`;
         screen = (
-          <PassScreen
-            name={seer.name}
-            team={state.currentTeam}
-            eyebrow={`Turn ${state.turn} · ${TEAM_LABEL[state.currentTeam]} Seer`}
-            message={`Only ${seer.name} may see where the target hides. Everyone else, eyes off the phone.`}
-            holdLabel="Hold to see the target"
-            onReveal={() => dispatch({ type: "openSeer" })}
-            footer={<Scoreboard state={publicRes(state)} />}
-          />
+          <>
+            <PassScreen
+              name={seer.name}
+              team={state.currentTeam}
+              eyebrow={t.handoff(state.turn, c.teamShort[state.currentTeam])}
+              message={t.onlyYou(seer.name)}
+              holdLabel={t.holdTarget}
+              onReveal={() => dispatch({ type: "openSeer" })}
+              footer={<Scoreboard state={publicRes(state)} />}
+            />
+            <TourStage game="resonance" stage="handoff" />
+          </>
         );
         break;
       }
@@ -486,7 +596,7 @@ export function ResonanceApp() {
           {screen}
         </motion.div>
       </AnimatePresence>
-      <AnimatePresence>{dealing && <DealOverlay label="Tuning the dial" />}</AnimatePresence>
+      <AnimatePresence>{dealing && <DealOverlay label={t.dealing} />}</AnimatePresence>
     </GameShell>
   );
 }

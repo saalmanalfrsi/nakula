@@ -1,75 +1,78 @@
 "use client";
 
-import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "motion/react";
-import { Menu, Sparkles, X } from "lucide-react";
+import { motion, useMotionValueEvent, useScroll } from "motion/react";
+import { Home, Info, LayoutGrid, Sparkles, Trophy } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useLayoutEffect, useState } from "react";
+import { useState } from "react";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { GlassButton } from "@/components/ui/GlassButton";
+import { LangToggle } from "@/components/ui/LangToggle";
 import { SoundToggle } from "@/components/ui/SoundToggle";
-import { Petals } from "@/components/art/Atmosphere";
+import { defineCopy, useCopy } from "@/lib/i18n";
 import { playSound } from "@/lib/sound";
 
-export const NAV_LINKS = [
-  { href: "/", label: "Home" },
-  { href: "/games", label: "Games" },
-  { href: "/leaderboard", label: "Leaderboard" },
-  { href: "/about", label: "About" },
-];
+const COPY = defineCopy({
+  en: { home: "Home", games: "Games", play: "Play", ranks: "Ranks", leaderboard: "Leaderboard", about: "About", playNow: "Play now", main: "Main", homeLabel: "NAKULA home" },
+  id: { home: "Beranda", games: "Game", play: "Main", ranks: "Peringkat", leaderboard: "Peringkat", about: "Tentang", playNow: "Main", main: "Utama", homeLabel: "Beranda NAKULA" },
+});
 
+const isActive = (pathname: string, href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+
+/** Floating capsule nav. Desktop keeps every link on top; phones get a dock at the bottom. */
 export function SiteNav() {
+  const t = useCopy(COPY);
   const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
-  const [open, setOpen] = useState(false);
   const { scrollY } = useScroll();
-  useMotionValueEvent(scrollY, "change", (v) => setScrolled(v > 40));
+  useMotionValueEvent(scrollY, "change", (v) => setScrolled(v > 24));
 
-  // Close the menu whenever this page is hidden or the route changes.
-  useLayoutEffect(() => () => setOpen(false), [pathname]);
+  const links = [
+    { href: "/", label: t.home },
+    { href: "/games", label: t.games },
+    { href: "/leaderboard", label: t.leaderboard },
+    { href: "/about", label: t.about },
+  ];
 
   return (
     <>
       <motion.header
-        initial={{ y: -30, opacity: 0 }}
+        initial={{ y: -24, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 1, delay: 0.2 }}
-        className="pt-safe fixed inset-x-0 top-0 z-50"
+        transition={{ duration: 0.8, delay: 0.15 }}
+        className="pointer-events-none fixed inset-x-0 top-0 z-50 px-3 pt-[max(env(safe-area-inset-top),0.75rem)] sm:px-5 sm:pt-[max(env(safe-area-inset-top),1rem)]"
       >
         <div
-          className={`mx-auto flex items-center justify-between gap-6 px-5 transition-all duration-500 sm:px-8 lg:px-12 ${
-            scrolled ? "h-16 border-b border-lavender/10 bg-midnight/70 backdrop-blur-xl" : "h-20 md:h-24"
+          className={`float-bar pointer-events-auto mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 rounded-full pl-5 pr-2 transition-[box-shadow,transform] duration-500 md:h-16 md:pl-7 ${
+            scrolled ? "shadow-[0_20px_50px_-20px_rgba(0,0,0,.95)]" : ""
           }`}
         >
-          <Link href="/" aria-label="NAKULA home" className="relative z-10 text-ivory transition-opacity hover:opacity-80">
-            <Wordmark className={`w-auto transition-all duration-500 ${scrolled ? "h-[18px]" : "h-[20px] md:h-[24px]"}`} />
+          <Link href="/" aria-label={t.homeLabel} className="relative text-ivory transition-opacity hover:opacity-80" onClick={() => playSound("tap")}>
+            <Wordmark className="h-[15px] w-auto md:h-[18px]" />
           </Link>
 
-          <nav aria-label="Main" className="hidden md:block">
-            <ul className="relative flex items-center gap-2 lg:gap-6">
-              {NAV_LINKS.map((link) => {
-                const active = link.href === "/" ? pathname === "/" : pathname.startsWith(link.href);
+          <nav aria-label={t.main} className="hidden md:block">
+            <ul className="flex items-center gap-1">
+              {links.map((link) => {
+                const active = isActive(pathname, link.href);
                 return (
-                  <li key={link.href} className="relative">
+                  <li key={link.href}>
                     <Link
                       href={link.href}
                       onClick={() => playSound("tap")}
-                      className={`relative block px-4 py-2 font-display text-[0.95rem] tracking-wide transition-colors duration-300 ${
-                        active ? "text-ivory" : "text-ivory/70 hover:text-ivory"
-                      }`}
                       aria-current={active ? "page" : undefined}
+                      className={`relative block rounded-full px-2.5 py-2 font-display text-[0.92rem] tracking-wide transition-colors duration-300 lg:px-4 ${
+                        active ? "text-ivory" : "text-ivory/65 hover:text-ivory"
+                      }`}
                     >
-                      {link.label}
                       {active && (
                         <motion.span
-                          layoutId="nav-underline"
-                          className="absolute inset-x-3 -bottom-0.5 flex items-center justify-center"
+                          layoutId="nav-pill"
+                          className="absolute inset-0 -z-10 rounded-full border border-blush/30 bg-gradient-to-b from-mystic/50 to-royal/60"
                           transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                        >
-                          <span className="h-px w-full bg-gradient-to-r from-transparent via-blush to-transparent" />
-                          <span className="absolute h-1.5 w-1.5 rotate-45 bg-ivory shadow-[0_0_10px_2px_rgba(233,177,210,.8)]" />
-                        </motion.span>
+                        />
                       )}
+                      {link.label}
                     </Link>
                   </li>
                 );
@@ -77,75 +80,85 @@ export function SiteNav() {
             </ul>
           </nav>
 
-          <div className="relative z-10 flex items-center gap-2 sm:gap-3">
-            <SoundToggle className="hidden sm:inline-flex" />
-            <GlassButton href="/play" variant="primary" size="sm" icon={<Sparkles className="h-4 w-4" />} className="hidden sm:inline-flex">
-              Play Now
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <LangToggle />
+            <SoundToggle className="!h-10 !min-h-10 !w-10" />
+            <GlassButton href="/play" gate variant="primary" size="sm" icon={<Sparkles className="h-4 w-4" />} className="hidden max-lg:gap-0 md:inline-flex">
+              {/* Tablets only have room for the icon; the label stays for screen readers. */}
+              <span className="sr-only lg:not-sr-only lg:whitespace-nowrap">{t.playNow}</span>
             </GlassButton>
-            <button
-              type="button"
-              className="glass-btn glass-btn--ghost glass-btn--icon md:hidden"
-              aria-label={open ? "Close menu" : "Open menu"}
-              aria-expanded={open}
-              onClick={() => {
-                playSound("tap");
-                setOpen((o) => !o);
-              }}
-            >
-              {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-            </button>
           </div>
         </div>
       </motion.header>
 
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            className="fixed inset-0 z-40 overflow-hidden bg-gradient-to-b from-plum via-royal/95 to-midnight md:hidden"
-            initial={{ clipPath: "circle(0% at 92% 4%)" }}
-            animate={{ clipPath: "circle(150% at 92% 4%)" }}
-            exit={{ clipPath: "circle(0% at 92% 4%)" }}
-            transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-          >
-            <Petals count={10} seed={21} />
-            <nav aria-label="Mobile" className="flex h-full flex-col justify-center px-8">
-              <ul className="space-y-2">
-                {NAV_LINKS.map((link, i) => (
-                  <motion.li
-                    key={link.href}
-                    initial={{ x: -30, opacity: 0 }}
-                    animate={{ x: 0, opacity: 1 }}
-                    transition={{ delay: 0.15 + i * 0.07 }}
-                  >
-                    <Link
-                      href={link.href}
-                      onClick={() => {
-                        playSound("tap");
-                        setOpen(false);
-                      }}
-                      className="flex items-baseline gap-4 py-2 font-display text-4xl text-ivory"
-                    >
-                      <span className="font-condensed text-sm tracking-[0.3em] text-blush">0{i + 1}</span>
-                      {link.label}
-                    </Link>
-                  </motion.li>
-                ))}
-              </ul>
-              <motion.div
-                className="mt-12 flex items-center gap-3"
-                initial={{ y: 20, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                transition={{ delay: 0.5 }}
-              >
-                <GlassButton href="/play" variant="primary" size="lg" icon={<Sparkles className="h-4 w-4" />} onClick={() => setOpen(false)}>
-                  Play Now
-                </GlassButton>
-                <SoundToggle />
-              </motion.div>
-            </nav>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <MobileDock pathname={pathname} />
     </>
+  );
+}
+
+function MobileDock({ pathname }: { pathname: string }) {
+  const t = useCopy(COPY);
+  const items = [
+    { href: "/", label: t.home, icon: Home },
+    { href: "/games", label: t.games, icon: LayoutGrid },
+    { href: "/play", label: t.play, icon: Sparkles, center: true },
+    { href: "/leaderboard", label: t.ranks, icon: Trophy },
+    { href: "/about", label: t.about, icon: Info },
+  ];
+  return (
+    <motion.nav
+      aria-label={t.main}
+      initial={{ y: 40, opacity: 0 }}
+      animate={{ y: 0, opacity: 1 }}
+      transition={{ duration: 0.7, delay: 0.3 }}
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-50 px-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] md:hidden"
+    >
+      <ul className="float-bar pointer-events-auto mx-auto grid h-16 max-w-md grid-cols-5 items-center rounded-[26px] px-1.5">
+        {items.map(({ href, label, icon: Icon, center }) => {
+          const active = isActive(pathname, href);
+          if (center) {
+            return (
+              <li key={href} className="flex justify-center">
+                <Link
+                  href={href}
+                  onClick={() => playSound("select")}
+                  aria-current={active ? "page" : undefined}
+                  className="group -mt-7 flex flex-col items-center gap-1"
+                >
+                  <span
+                    className={`flex h-14 w-14 items-center justify-center rounded-full border border-ivory/40 bg-gradient-to-b from-[#9a6ad8] to-[#3d2468] shadow-[0_10px_30px_-6px_rgba(233,177,210,.75),inset_0_1px_0_rgba(255,255,255,.35)] transition-transform duration-300 group-active:scale-95 ${
+                      active ? "ring-2 ring-blush/70 ring-offset-2 ring-offset-midnight" : ""
+                    }`}
+                  >
+                    <Icon className="h-6 w-6 text-ivory" aria-hidden />
+                  </span>
+                  <span className={`font-condensed text-[0.62rem] font-semibold uppercase tracking-[0.16em] ${active ? "text-ivory" : "text-haze"}`}>{label}</span>
+                </Link>
+              </li>
+            );
+          }
+          return (
+            <li key={href} className="flex justify-center">
+              <Link
+                href={href}
+                onClick={() => playSound("tap")}
+                aria-current={active ? "page" : undefined}
+                className={`relative flex h-14 w-full flex-col items-center justify-center gap-1 rounded-2xl transition-colors duration-300 ${active ? "text-ivory" : "text-haze"}`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="dock-pill"
+                    className="absolute inset-x-1 inset-y-1 -z-10 rounded-2xl bg-gradient-to-b from-mystic/45 to-royal/50"
+                    transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                  />
+                )}
+                <Icon className={`h-5 w-5 ${active ? "text-blush" : ""}`} aria-hidden />
+                <span className="max-w-full truncate px-0.5 font-condensed text-[0.62rem] font-semibold uppercase tracking-[0.12em]">{label}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </motion.nav>
   );
 }

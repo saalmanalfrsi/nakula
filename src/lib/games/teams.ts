@@ -32,15 +32,20 @@ export function cleanName(raw: string): string {
   return raw.replace(/\s+/g, " ").trim().slice(0, MAX_NAME_LENGTH);
 }
 
-export function displayName(name: string, index: number): string {
-  return cleanName(name) || `Player ${index + 1}`;
+/** Fallback name for an empty field, given the 1 based seat number. */
+export type NameFallback = (seat: number) => string;
+
+const englishFallback: NameFallback = (seat) => `Player ${seat}`;
+
+export function displayName(name: string, index: number, fallback: NameFallback = englishFallback): string {
+  return cleanName(name) || fallback(index + 1);
 }
 
 /** Final names: defaults for empty fields and numbered suffixes for duplicates. */
-export function finalizeNames<T extends { name: string }>(players: T[]): T[] {
+export function finalizeNames<T extends { name: string }>(players: T[], fallback: NameFallback = englishFallback): T[] {
   const seen = new Map<string, number>();
   return players.map((p, i) => {
-    const base = displayName(p.name, i);
+    const base = displayName(p.name, i, fallback);
     const key = base.toLowerCase();
     const count = (seen.get(key) ?? 0) + 1;
     seen.set(key, count);
@@ -117,12 +122,11 @@ export function setLeader(players: RosterPlayer[], id: string): RosterPlayer[] {
   return players.map((p) => (p.team === target.team ? { ...p, leader: p.id === id } : p));
 }
 
-export function validateTeams(players: RosterPlayer[], minPerTeam = 2): string | null {
+/** Returns the first team that is too small, or null when both teams can play. */
+export function validateTeams(players: RosterPlayer[], minPerTeam = 2): { team: Team; min: number } | null {
   for (const team of TEAMS) {
     const count = players.filter((p) => p.team === team).length;
-    if (count < minPerTeam) {
-      return `${TEAM_LABEL[team]} needs at least ${minPerTeam} players.`;
-    }
+    if (count < minPerTeam) return { team, min: minPerTeam };
   }
   return null;
 }

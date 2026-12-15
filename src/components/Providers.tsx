@@ -2,6 +2,7 @@
 
 import { MotionConfig } from "motion/react";
 import { useEffect } from "react";
+import { applyLangToDocument, getLang, useLang } from "@/lib/i18n";
 import { useSettings } from "@/lib/settings";
 import { sound } from "@/lib/sound";
 import { GateProvider } from "./transitions/Gate";
@@ -9,6 +10,15 @@ import { GateProvider } from "./transitions/Gate";
 /** App wide client setup: motion preferences and the sound engine. */
 export function Providers({ children }: { children: React.ReactNode }) {
   const settings = useSettings();
+  const lang = useLang();
+
+  // Mark the page ready once it shows the reader's language; CSS holds an
+  // Indonesian page back until then so English never flashes first.
+  useEffect(() => {
+    if (lang !== getLang()) return;
+    applyLangToDocument(lang);
+    document.documentElement.dataset.i18n = "ready";
+  }, [lang]);
 
   useEffect(() => {
     document.documentElement.dataset.motion = settings.motion;

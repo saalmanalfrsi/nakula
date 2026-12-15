@@ -3,10 +3,13 @@
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, Flag, Hourglass } from "lucide-react";
 import { useEffect, useState } from "react";
+import { TourStage } from "@/components/tour/Tour";
 import { GlassButton } from "@/components/ui/GlassButton";
+import { defineCopy, useCopy } from "@/lib/i18n";
 import { playSound } from "@/lib/sound";
 import { haptic } from "@/lib/settings";
-import { TEAM_LABEL, type Team } from "@/lib/games/teams";
+import { COMMON } from "@/lib/strings";
+import type { Team } from "@/lib/games/teams";
 import type { BoardSize, Identity, PublicCard, TurnEndReason } from "@/lib/games/codebreakers/engine";
 import { BoardCell, BoardGrid } from "./Board";
 import { CodeCard, IDENTITY_META, type Flash } from "./CodeCard";
@@ -31,15 +34,50 @@ export interface PublicView {
   locked?: boolean;
 }
 
-const REASON_TEXT: Record<TurnEndReason, { title: string; body: string }> = {
-  neutral: { title: "A quiet villager", body: "Nobody's agent hides behind that card. Your turn ends." },
-  opponent: { title: "Wrong allegiance", body: "That card belongs to the other team. They thank you kindly." },
-  limit: { title: "Out of guesses", body: "You used every guess this clue allowed. Well played." },
-  passed: { title: "Turn ended", body: "Your team chose to stop while ahead." },
-  timeout: { title: "The hourglass ran dry", body: "Time is up for this turn." },
-};
+const COPY = defineCopy({
+  en: {
+    reason: {
+      neutral: "Just a villager",
+      opponent: "Wrong team",
+      limit: "Out of guesses",
+      passed: "Turn ended",
+      timeout: "Time is up",
+    } as Record<TurnEndReason, string>,
+    ofLeft: (total: number) => `of ${total} left`,
+    clue: (team: string) => `${team} clue`,
+    waiting: "Waiting",
+    guessesLeft: "Guesses left",
+    secondsLeft: (n: number) => `${n} seconds left`,
+    board: "Game board",
+    tapTwice: "Tap a card twice to reveal it.",
+    guessed: (n: number) => `${n} guessed`,
+    endTurn: "End turn",
+    endTurnFirst: "End turn. Make one guess first.",
+  },
+  id: {
+    reason: {
+      neutral: "Cuma warga",
+      opponent: "Salah tim",
+      limit: "Tebakan habis",
+      passed: "Giliran selesai",
+      timeout: "Waktu habis",
+    },
+    ofLeft: (total: number) => `dari ${total}`,
+    clue: (team: string) => `Petunjuk ${team}`,
+    waiting: "Menunggu",
+    guessesLeft: "Sisa tebakan",
+    secondsLeft: (n: number) => `${n} detik lagi`,
+    board: "Papan permainan",
+    tapTwice: "Ketuk kartu dua kali untuk membuka.",
+    guessed: (n: number) => `${n} ditebak`,
+    endTurn: "Akhiri giliran",
+    endTurnFirst: "Akhiri giliran. Tebak satu kartu dulu.",
+  },
+});
 
 function ScorePill({ team, left, total, active }: { team: Team; left: number; total: number; active: boolean }) {
+  const t = useCopy(COPY);
+  const c = useCopy(COMMON);
   const red = team === "red";
   return (
     <motion.div
@@ -58,12 +96,12 @@ function ScorePill({ team, left, total, active }: { team: Team; left: number; to
         <use href={red ? "#nk-kitsune" : "#nk-wave"} />
       </svg>
       <div className="min-w-0">
-        <p className={`font-condensed text-[0.62rem] font-semibold uppercase tracking-[0.2em] ${red ? "text-red-team" : "text-blue-team"}`}>{TEAM_LABEL[team]}</p>
+        <p className={`font-condensed text-[0.62rem] font-semibold uppercase tracking-[0.2em] ${red ? "text-red-team" : "text-blue-team"}`}>{c.team[team]}</p>
         <p className="font-display text-lg leading-tight text-ivory">
           <motion.span key={left} initial={{ y: -8, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="inline-block tabular-nums">
             {left}
           </motion.span>
-          <span className="ml-1 text-xs text-haze">of {total} left</span>
+          <span className="ml-1 text-xs text-haze">{t.ofLeft(total)}</span>
         </p>
       </div>
     </motion.div>
@@ -71,12 +109,13 @@ function ScorePill({ team, left, total, active }: { team: Team; left: number; to
 }
 
 function TimerRing({ left, total }: { left: number; total: number }) {
+  const t = useCopy(COPY);
   const pct = Math.max(0, left / total);
   const r = 17;
   const c = 2 * Math.PI * r;
   const low = left <= 10;
   return (
-    <div className={`relative flex h-12 w-12 items-center justify-center ${low ? "text-red-team" : "text-gold"}`} role="timer" aria-label={`${left} seconds left`}>
+    <div className={`relative flex h-12 w-12 items-center justify-center ${low ? "text-red-team" : "text-gold"}`} role="timer" aria-label={t.secondsLeft(left)}>
       <svg viewBox="0 0 40 40" className="absolute inset-0 -rotate-90">
         <circle cx="20" cy="20" r={r} fill="none" stroke="currentColor" strokeOpacity="0.2" strokeWidth="3" />
         <motion.circle
@@ -112,6 +151,8 @@ export function GuessView({
   onNextTurn: () => void;
   onTick: () => void;
 }) {
+  const t = useCopy(COPY);
+  const c = useCopy(COMMON);
   const [selected, setSelected] = useState<number | null>(null);
   const guessing = !view.turnEnd && !view.locked;
   const timerOn = view.timeLeft != null && guessing;
@@ -140,15 +181,15 @@ export function GuessView({
 
   const red = view.team === "red";
   const lastCard = view.turnEnd?.lastIndex != null ? view.cards[view.turnEnd.lastIndex] : null;
-  const reason = view.turnEnd ? REASON_TEXT[view.turnEnd.reason] : null;
+  const reason = view.turnEnd ? t.reason[view.turnEnd.reason] : null;
 
   return (
     <div className="relative mx-auto flex w-full max-w-5xl flex-1 flex-col gap-3 px-3 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3 sm:gap-4 sm:px-6 sm:pt-5">
       {/* Scores */}
-      <div className="flex items-stretch justify-between gap-2">
+      <div data-tour="score" className="flex items-stretch justify-between gap-2">
         <ScorePill team="red" left={view.remaining.red} total={view.totals.red} active={view.team === "red"} />
         <div className="hidden flex-col items-center justify-center px-4 text-center sm:flex">
-          <p className="font-condensed text-[0.62rem] uppercase tracking-[0.3em] text-dusk">Turn</p>
+          <p className="font-condensed text-[0.62rem] uppercase tracking-[0.3em] text-dusk">{c.turns}</p>
           <p className="font-display text-2xl text-ivory">{view.turn}</p>
         </div>
         <ScorePill team="blue" left={view.remaining.blue} total={view.totals.blue} active={view.team === "blue"} />
@@ -157,6 +198,7 @@ export function GuessView({
       {/* Clue */}
       <motion.div
         key={`${view.turn}-${view.clue?.word}`}
+        data-tour="clue-bar"
         initial={{ opacity: 0, y: -10, scale: 0.97 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         className={`flex items-center gap-3 rounded-2xl border px-4 py-2.5 sm:px-5 sm:py-3 ${
@@ -165,10 +207,10 @@ export function GuessView({
       >
         <div className="min-w-0 flex-1">
           <p className={`font-condensed text-[0.62rem] font-semibold uppercase tracking-[0.3em] ${red ? "text-red-team" : "text-blue-team"}`}>
-            {TEAM_LABEL[view.team]} clue
+            {t.clue(c.team[view.team])}
           </p>
           <p className="truncate font-display text-2xl font-semibold tracking-wider text-ivory sm:text-3xl">
-            {view.clue?.word ?? "Waiting"}
+            {view.clue?.word ?? t.waiting}
             <span
               className={`ml-3 inline-flex h-8 min-w-8 items-center justify-center rounded-lg px-2 align-middle text-lg ${red ? "bg-red-team/30" : "bg-blue-team/30"}`}
             >
@@ -177,7 +219,7 @@ export function GuessView({
           </p>
         </div>
         <div className="text-right">
-          <p className="font-condensed text-[0.62rem] uppercase tracking-[0.2em] text-dusk">Guesses left</p>
+          <p className="font-condensed text-[0.62rem] uppercase tracking-[0.2em] text-dusk">{t.guessesLeft}</p>
           <p className="font-display text-xl text-ivory tabular-nums">{Number.isFinite(view.guessesLeft) ? view.guessesLeft : "∞"}</p>
         </div>
         {timerOn && view.timeLeft != null && <TimerRing left={view.timeLeft} total={view.timerTotal} />}
@@ -187,15 +229,15 @@ export function GuessView({
       {/* Board */}
       <div className="flex flex-1 items-center">
         <div className={`relative mx-auto w-full board-${view.size}`}>
-        <BoardGrid size={view.size} label="Game board">
-          {view.cards.map((c, i) => (
-            <BoardCell key={c.index} size={view.size}>
+        <BoardGrid size={view.size} label={t.board} tour="board">
+          {view.cards.map((card, i) => (
+            <BoardCell key={card.index} size={view.size}>
               <CodeCard
-                index={c.index}
-                word={c.word}
-                identity={c.identity}
-                revealed={c.revealed}
-                selected={selected === c.index}
+                index={card.index}
+                word={card.word}
+                identity={card.identity}
+                revealed={card.revealed}
+                selected={selected === card.index}
                 disabled={!guessing}
                 flash={view.flash}
                 onPress={press}
@@ -225,8 +267,7 @@ export function GuessView({
                     <use href={`#${IDENTITY_META[lastCard.identity as Identity].emblem}`} />
                   </svg>
                 )}
-                <p className="font-display text-2xl text-ivory">{reason.title}</p>
-                <p className="mt-2 text-sm text-haze">{reason.body}</p>
+                <p className="font-display text-2xl text-ivory">{reason}</p>
                 <div className="mt-6">
                   <GlassButton
                     variant={view.team === "red" ? "blue" : "red"}
@@ -236,7 +277,7 @@ export function GuessView({
                     iconRight={<ArrowRight className="h-4 w-4" />}
                     onClick={onNextTurn}
                   >
-                    Pass to {view.nextSpymaster}
+                    {c.passTo(view.nextSpymaster)}
                   </GlassButton>
                 </div>
               </motion.div>
@@ -248,10 +289,9 @@ export function GuessView({
 
       {/* Actions */}
       <div className="flex items-center justify-between gap-3">
-        <p className="text-xs text-dusk sm:text-sm">
-          {view.guessesMade === 0 ? "Tap a card, then tap it again to reveal." : `${view.guessesMade} guessed this turn.`}
-        </p>
+        <p className="text-xs text-dusk sm:text-sm">{view.guessesMade === 0 ? t.tapTwice : t.guessed(view.guessesMade)}</p>
         <GlassButton
+          data-tour="end-turn"
           variant="ghost"
           size="md"
           icon={<Flag className="h-4 w-4" />}
@@ -260,11 +300,12 @@ export function GuessView({
             setSelected(null);
             onEndTurn();
           }}
-          aria-label={view.guessesMade < 1 ? "End turn. Make at least one guess first." : "End turn"}
+          aria-label={view.guessesMade < 1 ? t.endTurnFirst : t.endTurn}
         >
-          End turn
+          {t.endTurn}
         </GlassButton>
       </div>
+      {guessing && <TourStage game="codebreakers" stage="guess" />}
     </div>
   );
 }

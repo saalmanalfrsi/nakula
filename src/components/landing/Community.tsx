@@ -5,6 +5,7 @@ import { Check, Flame, Share2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { GlassButton } from "@/components/ui/GlassButton";
 import { Reveal } from "@/components/ui/Reveal";
+import { defineCopy, useCopy } from "@/lib/i18n";
 import { mulberry32 } from "@/lib/random";
 import { readJSON, writeJSON } from "@/lib/storage";
 import { playSound } from "@/lib/sound";
@@ -27,6 +28,31 @@ function Lantern({ size = 1, glow = 1 }: { size?: number; glow?: number }) {
   );
 }
 
+const COPY = defineCopy({
+  en: {
+    eyebrow: "Community",
+    title: "Gather your circle",
+    lead: "Release a lantern for every friend you want at the next game.",
+    release: "Release a lantern",
+    copied: "Link copied",
+    share: "Share NAKULA",
+    shareText: "A fantasy party game platform for one phone.",
+    lit: "Lanterns lit here",
+    games: "Games on this device",
+  },
+  id: {
+    eyebrow: "Komunitas",
+    title: "Kumpulkan teman",
+    lead: "Terbangkan satu lentera untuk tiap teman yang kamu ajak main berikutnya.",
+    release: "Terbangkan lentera",
+    copied: "Tautan disalin",
+    share: "Bagikan NAKULA",
+    shareText: "Platform party game fantasi untuk satu HP.",
+    lit: "Lentera menyala",
+    games: "Game di perangkat ini",
+  },
+});
+
 const rng = mulberry32(17);
 const AMBIENT = Array.from({ length: 16 }, () => ({
   left: rng() * 100,
@@ -37,6 +63,7 @@ const AMBIENT = Array.from({ length: 16 }, () => ({
 }));
 
 export function Community() {
+  const t = useCopy(COPY);
   const history = useHistory();
   const [released, setReleased] = useState<number | null>(null);
   const [flying, setFlying] = useState<{ id: number; x: number }[]>([]);
@@ -67,7 +94,7 @@ export function Community() {
     const url = "https://nakula.vercel.app";
     try {
       if (navigator.share) {
-        await navigator.share({ title: "NAKULA", text: "A fantasy party game platform for one phone.", url });
+        await navigator.share({ title: "NAKULA", text: t.shareText, url });
         return;
       }
       await navigator.clipboard.writeText(url);
@@ -81,7 +108,7 @@ export function Community() {
   const total = history.length + (released ?? 0);
 
   return (
-    <section className="relative overflow-hidden bg-gradient-to-b from-midnight via-[#33205a] to-midnight py-32 md:py-44">
+    <section className="relative overflow-hidden bg-gradient-to-b from-midnight via-[#33205a] to-midnight py-24 sm:py-32 md:py-44">
       <div aria-hidden className="pointer-events-none absolute inset-0">
         {AMBIENT.map((l, i) => (
           <span
@@ -120,32 +147,26 @@ export function Community() {
       </div>
 
       <div className="relative mx-auto max-w-4xl px-6 text-center sm:px-10">
-        <SectionHeading
-          eyebrow="Community"
-          title="Gather your circle"
-          lead="NAKULA was made for living rooms, dorm floors and late night cafes. Release a lantern for every friend you want at the next game."
-          align="center"
-        />
+        <SectionHeading eyebrow={t.eyebrow} title={t.title} lead={t.lead} align="center" />
         <Reveal delay={0.2} className="mt-12 flex flex-wrap items-center justify-center gap-3">
           <GlassButton variant="primary" size="lg" sound={false} icon={<Flame className="h-4 w-4 text-gold" />} onClick={release}>
-            Release a lantern
+            {t.release}
           </GlassButton>
           <GlassButton variant="ghost" size="lg" icon={copied ? <Check className="h-4 w-4" /> : <Share2 className="h-4 w-4" />} onClick={share}>
-            {copied ? "Link copied" : "Share NAKULA"}
+            {copied ? t.copied : t.share}
           </GlassButton>
         </Reveal>
         <Reveal delay={0.3}>
           <dl className="mx-auto mt-14 grid max-w-xl grid-cols-2 divide-x divide-lavender/15 rounded-3xl border border-lavender/15 bg-ink/30 py-6 backdrop-blur-md">
             <div>
-              <dt className="text-xs uppercase tracking-[0.25em] text-dusk">Lanterns lit here</dt>
+              <dt className="px-2 text-xs uppercase tracking-[0.2em] text-dusk sm:tracking-[0.25em]">{t.lit}</dt>
               <dd className="mt-2 font-display text-4xl text-gold tabular-nums">{released === null ? "·" : total}</dd>
             </div>
             <div>
-              <dt className="text-xs uppercase tracking-[0.25em] text-dusk">Games on this device</dt>
+              <dt className="px-2 text-xs uppercase tracking-[0.2em] text-dusk sm:tracking-[0.25em]">{t.games}</dt>
               <dd className="mt-2 font-display text-4xl text-ivory tabular-nums">{history.length}</dd>
             </div>
           </dl>
-          <p className="mt-4 text-xs text-dusk">Counts are stored only in this browser.</p>
         </Reveal>
       </div>
     </section>

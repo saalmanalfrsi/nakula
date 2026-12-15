@@ -3,7 +3,21 @@
 import { animate, motion, useMotionValue, useTransform } from "motion/react";
 import { useEffect, useRef } from "react";
 import { useUid } from "@/components/art/useUid";
+import { defineCopy, useCopy } from "@/lib/i18n";
 import { BANDS } from "@/lib/games/resonance/engine";
+
+const COPY = defineCopy({
+  en: {
+    between: (l: string, r: string) => `Dial between ${l} and ${r}`,
+    setTo: (l: string, r: string, v: number) => `Dial between ${l} and ${r}, set to ${v}`,
+    toward: (v: number, r: string) => `${v} percent toward ${r}`,
+  },
+  id: {
+    between: (l: string, r: string) => `Dial antara ${l} dan ${r}`,
+    setTo: (l: string, r: string, v: number) => `Dial antara ${l} dan ${r}, di ${v}`,
+    toward: (v: number, r: string) => `${v} persen ke arah ${r}`,
+  },
+});
 import { haptic } from "@/lib/settings";
 import { playSound } from "@/lib/sound";
 
@@ -50,6 +64,7 @@ export function Dial({
   right: string;
 }) {
   const u = useUid();
+  const t = useCopy(COPY);
   const svgRef = useRef<SVGSVGElement>(null);
   const dragging = useRef(false);
   const lastTick = useRef(Math.round(value / 5));
@@ -97,11 +112,11 @@ export function Dial({
         viewBox={`0 0 ${W} ${H}`}
         className={`w-full touch-none overflow-visible rounded-3xl focus-visible:outline-offset-4 ${interactive ? "cursor-grab active:cursor-grabbing" : ""}`}
         role={interactive ? "slider" : "img"}
-        aria-label={interactive ? `Dial between ${left} and ${right}` : `Dial between ${left} and ${right}, set to ${Math.round(value)}`}
+        aria-label={interactive ? t.between(left, right) : t.setTo(left, right, Math.round(value))}
         aria-valuemin={interactive ? 0 : undefined}
         aria-valuemax={interactive ? 100 : undefined}
         aria-valuenow={interactive ? Math.round(value) : undefined}
-        aria-valuetext={interactive ? `${Math.round(value)} percent toward ${right}` : undefined}
+        aria-valuetext={interactive ? t.toward(Math.round(value), right) : undefined}
         tabIndex={interactive ? 0 : undefined}
         onKeyDown={
           interactive

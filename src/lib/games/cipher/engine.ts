@@ -50,7 +50,14 @@ export type CipherPhase =
   | { kind: "intercept" }
   | { kind: "decode" }
   | { kind: "reveal"; record: CipherRecord }
-  | { kind: "over"; winner: Team | "draw"; reason: string };
+  | { kind: "over"; winner: Team | "draw"; reason: CipherReason };
+
+/**
+ * Why a Cipher game ended: the winner intercepted twice, the loser missed its
+ * own code twice, a tie on record, or the better record after the last round
+ * (final) or when both teams hit a limit together (edge).
+ */
+export type CipherReason = "intercepts" | "misses" | "draw" | "final" | "edge";
 
 export interface CipherState {
   version: 1;
@@ -93,10 +100,13 @@ export function createCipher(input: {
   settings?: CipherSettings;
   rng: Rng;
   now: number;
+  /** Eight distinct sigil words chosen by the caller. */
+  words?: string[];
 }): CipherState {
   const { players, rng, now } = input;
   const settings = input.settings ?? DEFAULT_CIPHER_SETTINGS;
-  const words = sample(SIGIL_WORDS, 8, rng);
+  const words =
+    input.words && input.words.length === 8 && new Set(input.words).size === 8 ? input.words.map((w) => w.toUpperCase()) : sample(SIGIL_WORDS, 8, rng);
   const startingTeam: Team = rng() < 0.5 ? "red" : "blue";
   return {
     version: 1,
@@ -139,36 +149,21 @@ export function cipherOutcome(
   teams: Record<Team, Pick<CipherTeam, "interceptions" | "misses">>,
   round: number,
   maxRounds: number,
-): { winner: Team | "draw"; reason: string } | null {
+): { winner: Team | "draw"; reason: CipherReason } | null {
   const redWin = teams.red.interceptions >= 2 || teams.blue.misses >= 2;
   const blueWin = teams.blue.interceptions >= 2 || teams.red.misses >= 2;
   if (!redWin && !blueWin && round < maxRounds) return null;
 
   if (redWin !== blueWin) {
     const winner: Team = redWin ? "red" : "blue";
-    const loser = otherTeam(winner);
-    const reason =
-      teams[winner].interceptions >= 2
-        ? `${label(winner)} intercepted two codes.`
-        : `${label(loser)} failed to decode its own code twice.`;
-    return { winner, reason };
+    return { winner, reason: teams[winner].interceptions >= 2 ? "intercepts" : "misses" };
   }
   const score = (t: Team) => teams[t].interceptions - teams[t].misses;
   const diff = score("red") - score("blue");
-  if (diff === 0) {
-    return { winner: "draw", reason: "Both teams finished with the same record." };
-  }
+  if (diff === 0) return { winner: "draw", reason: "draw" };
   const winner: Team = diff > 0 ? "red" : "blue";
-  return {
-    winner,
-    reason:
-      round >= maxRounds && !redWin && !blueWin
-        ? `The final round ended. ${label(winner)} has the stronger record.`
-        : `Both teams reached the edge. ${label(winner)} has the stronger record.`,
-  };
+  return { winner, reason: round >= maxRounds && !redWin && !blueWin ? "final" : "edge" };
 }
-
-const label = (t: Team) => (t === "red" ? "Red Team" : "Blue Team");
 
 export function normalizeClue(raw: string): string {
   return raw.replace(/\s+/g, " ").trim().slice(0, 28);

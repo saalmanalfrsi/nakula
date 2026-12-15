@@ -8,22 +8,37 @@ import { TiltFrame } from "@/components/landing/Featured";
 import { PageBanner } from "@/components/site/PageBanner";
 import { GlassButton } from "@/components/ui/GlassButton";
 import { Reveal } from "@/components/ui/Reveal";
-import { GAMES } from "@/lib/games/registry";
+import { defineCopy, useCopy } from "@/lib/i18n";
+import { useGames } from "@/lib/games/useGames";
 import { GameFacts, RulesButton } from "./GameCard";
+
+const COPY = defineCopy({
+  en: {
+    eyebrow: "The library",
+    title: "Four games for one phone",
+    lead: "Word battles, secret codes, hidden impostors and mind reading.",
+    game: (n: string, category: string) => `Game ${n} · ${category}`,
+    play: (title: string) => `Play ${title}`,
+  },
+  id: {
+    eyebrow: "Koleksi",
+    title: "Empat game untuk satu HP",
+    lead: "Adu kata, kode rahasia, impostor tersembunyi dan baca pikiran.",
+    game: (n: string, category: string) => `Game ${n} · ${category}`,
+    play: (title: string) => `Main ${title}`,
+  },
+});
 
 /** Every game as a large alternating spread with its key art. */
 export function GamesLibrary() {
+  const t = useCopy(COPY);
+  const games = useGames();
   return (
     <>
-      <PageBanner
-        eyebrow="The library"
-        title="Four games for one phone"
-        lead="Word battles, secret codes, hidden impostors and mind reading. Every game is built so the whole table can share a single screen."
-        mood="night"
-      />
+      <PageBanner eyebrow={t.eyebrow} title={t.title} lead={t.lead} mood="night" />
 
-      <div className="mx-auto max-w-6xl space-y-28 px-5 py-20 sm:space-y-36 sm:px-10 sm:py-28">
-        {GAMES.map((g, i) => {
+      <div className="mx-auto max-w-6xl space-y-24 px-5 py-16 sm:space-y-36 sm:px-10 sm:py-28">
+        {games.map((g, i) => {
           const flip = i % 2 === 1;
           return (
             <section key={g.id} id={g.id} className="scroll-mt-28" aria-labelledby={`${g.id}-title`}>
@@ -46,9 +61,7 @@ export function GamesLibrary() {
 
                 <div>
                   <Reveal>
-                    <p className="eyebrow">
-                      Game {g.index} · {g.category}
-                    </p>
+                    <p className="eyebrow">{t.game(g.index, g.category)}</p>
                   </Reveal>
                   <Reveal delay={0.05}>
                     <h2 id={`${g.id}-title`} className="title-lg mt-4">
@@ -62,18 +75,10 @@ export function GamesLibrary() {
                   <Reveal delay={0.15}>
                     <GameFacts game={g} className="mt-6 text-sm" />
                     <Ornament className="mt-8 text-gold/60" />
-                    <ol className="mt-6 space-y-3">
-                      {g.rules.slice(0, 3).map((r, j) => (
-                        <li key={j} className="flex gap-3 text-sm text-haze">
-                          <span className="font-display text-gold">{j + 1}</span>
-                          <span>{r}</span>
-                        </li>
-                      ))}
-                    </ol>
                   </Reveal>
                   <Reveal delay={0.2} className="mt-8 flex flex-wrap gap-3">
                     <GlassButton href={g.href} gate variant="primary" size="lg" icon={<Play className="h-4 w-4" />}>
-                      Play {g.title}
+                      {t.play(g.title)}
                     </GlassButton>
                     <RulesButton game={g} size="lg" variant="secondary" />
                   </Reveal>

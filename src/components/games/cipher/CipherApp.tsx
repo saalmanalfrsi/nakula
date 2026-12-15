@@ -7,16 +7,22 @@ import { DealOverlay } from "@/components/game/DealOverlay";
 import { GameShell } from "@/components/game/GameShell";
 import { LobbyFrame } from "@/components/game/LobbyFrame";
 import { PassScreen } from "@/components/game/PassScreen";
-import { formatDuration, ResultsActions, ResultsHero, ResultsSection, Stat } from "@/components/game/ResultsParts";
+import { ResultsActions, ResultsHero, ResultsSection, Stat, useDuration } from "@/components/game/ResultsParts";
 import { defaultRoster, RosterEditor } from "@/components/game/RosterEditor";
 import { useGameSession, usePersistentState } from "@/components/game/useGameSession";
 import { useLater } from "@/components/game/useLater";
 import { useGate } from "@/components/transitions/Gate";
+import { TourStage } from "@/components/tour/Tour";
 import { Field, Segmented } from "@/components/ui/controls";
 import { GlassButton } from "@/components/ui/GlassButton";
+import { defineCopy, getLang, useCopy, useLang } from "@/lib/i18n";
 import { cryptoRng } from "@/lib/random";
+import { cipherReasonText } from "@/lib/records";
 import { playSound } from "@/lib/sound";
 import { recordGame } from "@/lib/stats";
+import { COMMON } from "@/lib/strings";
+import { pickFresh } from "@/lib/games/fresh";
+import { SIGILS_BY_LANG } from "@/lib/games/words";
 import { finalizeNames, otherTeam, TEAM_LABEL, TEAMS, validateTeams, type RosterPlayer, type Team } from "@/lib/games/teams";
 import {
   canIntercept,
@@ -42,6 +48,123 @@ interface CipherLobby {
   settings: CipherSettings;
 }
 
+const COPY = defineCopy({
+  en: {
+    tokens: (n: number, kind: "intercept" | "miss") => `${n} of 2 ${kind === "intercept" ? "interceptions" : "misses"}`,
+    wordsEyebrow: "Secret words",
+    gather: (team: string) => `${team}, gather round`,
+    teamOnly: (other: string) => `${other}, look away.`,
+    seeWords: "Hold to see your words",
+    yourWords: "Your four words",
+    hideContinue: "Hide and continue",
+    encoder: (team: string) => `${team} Encoder`,
+    yourCode: (name: string) => `${name}, here is your code`,
+    perDigit: "One clue per digit, in order",
+    pointsTo: (word: string) => `Points to ${word}`,
+    clueN: (n: number) => `Clue ${n}`,
+    clueFor: (d: number) => `Clue for digit ${d}`,
+    errEmpty: "Write a clue.",
+    errSame: "Not the word itself.",
+    errWord: "Don't use your words.",
+    share: "Share the clues",
+    interception: "Interception",
+    crack: (team: string) => `${team}, crack their code`,
+    silent: (team: string) => `${team} stays silent.`,
+    lockIntercept: "Lock interception",
+    locked: "Interception locked",
+    decode: "Decode",
+    decodeTitle: (team: string) => `${team}, decode your clues`,
+    decodeMsg: (other: string, name: string) => `${other}, look away. ${name} stays silent.`,
+    holdDecode: "Hold to decode",
+    decodes: (team: string) => `${team} decodes`,
+    whichNumbers: (name: string) => `Which numbers did ${name} mean?`,
+    lockAnswer: "Lock our answer",
+    none: "None",
+    codeWas: "The code was",
+    intercepted: (team: string) => `${team} intercepted`,
+    interceptGood: "Intercepted. Gold token.",
+    interceptBad: "Missed.",
+    decoded: (team: string) => `${team} decoded`,
+    decodeGood: "Message received.",
+    decodeBad: "Miscommunication. Dark token.",
+    overEyebrow: "Ciphers broken",
+    drawTitle: "A perfect draw",
+    interceptsOf: (team: string) => `${team} intercepts`,
+    secretWords: "The secret words",
+    transmissions: "Every transmission",
+    roundShort: (n: number) => `R${n}`,
+    interceptedAria: "Intercepted",
+    missAria: "Miscommunication",
+    rematch: "New words, same teams",
+    hint: "4 to 12",
+    ready: (n: number) => `${n} players ready`,
+    length: "Rounds",
+    interceptFrom: "Interceptions from",
+    roundN: (n: number) => `Round ${n}`,
+    handoff: (round: number, team: string) => `Round ${round} · ${team} Encoder`,
+    onlyYou: (name: string) => `Only ${name} looks at the next screen.`,
+    seeCode: "Hold to see the code",
+    dealing: "Sealing the ciphers",
+  },
+  id: {
+    tokens: (n: number, kind: "intercept" | "miss") => `${n} dari 2 ${kind === "intercept" ? "sadapan" : "salah paham"}`,
+    wordsEyebrow: "Kata rahasia",
+    gather: (team: string) => `${team}, kumpul`,
+    teamOnly: (other: string) => `${other}, jangan lihat.`,
+    seeWords: "Tahan untuk melihat kata",
+    yourWords: "Empat katamu",
+    hideContinue: "Tutup dan lanjut",
+    encoder: (team: string) => `Penyandi ${team}`,
+    yourCode: (name: string) => `${name}, ini kodemu`,
+    perDigit: "Satu petunjuk per angka, berurutan",
+    pointsTo: (word: string) => `Untuk ${word}`,
+    clueN: (n: number) => `Petunjuk ${n}`,
+    clueFor: (d: number) => `Petunjuk untuk angka ${d}`,
+    errEmpty: "Tulis petunjuk.",
+    errSame: "Jangan pakai katanya.",
+    errWord: "Jangan pakai kata timmu.",
+    share: "Bagikan petunjuk",
+    interception: "Penyadapan",
+    crack: (team: string) => `${team}, pecahkan kode lawan`,
+    silent: (team: string) => `${team} diam dulu.`,
+    lockIntercept: "Kunci sadapan",
+    locked: "Sadapan terkunci",
+    decode: "Pecahkan",
+    decodeTitle: (team: string) => `${team}, pecahkan petunjukmu`,
+    decodeMsg: (other: string, name: string) => `${other}, jangan lihat. ${name} tetap diam.`,
+    holdDecode: "Tahan untuk memecahkan",
+    decodes: (team: string) => `${team} memecahkan`,
+    whichNumbers: (name: string) => `Angka mana yang dimaksud ${name}?`,
+    lockAnswer: "Kunci jawaban",
+    none: "Tidak ada",
+    codeWas: "Kodenya adalah",
+    intercepted: (team: string) => `Sadapan ${team}`,
+    interceptGood: "Tersadap. Token emas.",
+    interceptBad: "Meleset.",
+    decoded: (team: string) => `Jawaban ${team}`,
+    decodeGood: "Pesan diterima.",
+    decodeBad: "Salah paham. Token gelap.",
+    overEyebrow: "Sandi terpecahkan",
+    drawTitle: "Seri sempurna",
+    interceptsOf: (team: string) => `Sadapan ${team}`,
+    secretWords: "Kata rahasia",
+    transmissions: "Semua transmisi",
+    roundShort: (n: number) => `R${n}`,
+    interceptedAria: "Tersadap",
+    missAria: "Salah paham",
+    rematch: "Kata baru, tim sama",
+    hint: "4 sampai 12",
+    ready: (n: number) => `${n} pemain siap`,
+    length: "Ronde",
+    interceptFrom: "Sadapan mulai",
+    roundN: (n: number) => `Ronde ${n}`,
+    handoff: (round: number, team: string) => `Ronde ${round} · Penyandi ${team}`,
+    onlyYou: (name: string) => `Hanya ${name} yang boleh melihat layar berikutnya.`,
+    seeCode: "Tahan untuk melihat kode",
+    dealing: "Menyegel sandi",
+  },
+});
+
 const DEFAULT_LOBBY: CipherLobby = { players: defaultRoster(4), settings: DEFAULT_CIPHER_SETTINGS };
 
 function safeLobby(v: CipherLobby): CipherLobby {
@@ -62,8 +185,9 @@ const teamBorder = (t: Team) => (t === "red" ? "border-red-team/40 bg-red-deep/2
 /* ------------------------------------------------------------------ */
 
 function Tokens({ count, kind }: { count: number; kind: "intercept" | "miss" }) {
+  const t = useCopy(COPY);
   return (
-    <span className="flex gap-1" aria-label={`${count} of 2 ${kind === "intercept" ? "interceptions" : "miscommunications"}`}>
+    <span className="flex gap-1" aria-label={t.tokens(count, kind)}>
       {[0, 1].map((i) => (
         <motion.span
           key={i}
@@ -84,31 +208,32 @@ function Tokens({ count, kind }: { count: number; kind: "intercept" | "miss" }) 
   );
 }
 
-function Scoreboard({ state }: { state: PublicCipher }) {
+function Scoreboard({ state, tour }: { state: PublicCipher; tour?: boolean }) {
+  const c = useCopy(COMMON);
   return (
-    <div className="flex items-stretch justify-between gap-2">
-      {TEAMS.map((t) => (
+    <div data-tour={tour ? "score" : undefined} className="flex items-stretch justify-between gap-2">
+      {TEAMS.map((side) => (
         <div
-          key={t}
-          className={`flex min-w-0 flex-1 items-center gap-2 rounded-2xl border px-2.5 py-2 sm:flex-none sm:gap-3 sm:px-4 ${teamBorder(t)} ${t === "blue" ? "flex-row-reverse text-right" : ""} ${
-            state.currentTeam === t ? "" : "opacity-70"
+          key={side}
+          className={`flex min-w-0 flex-1 items-center gap-2 rounded-2xl border px-2.5 py-2 sm:flex-none sm:gap-3 sm:px-4 ${teamBorder(side)} ${side === "blue" ? "flex-row-reverse text-right" : ""} ${
+            state.currentTeam === side ? "" : "opacity-70"
           }`}
         >
           <svg viewBox="0 0 100 100" className="hidden h-8 w-8 shrink-0 sm:block" aria-hidden>
-            <use href={t === "red" ? "#nk-kitsune" : "#nk-wave"} />
+            <use href={side === "red" ? "#nk-kitsune" : "#nk-wave"} />
           </svg>
           <div className="min-w-0 space-y-1">
-            <p className={`font-condensed text-[0.62rem] font-semibold uppercase tracking-[0.2em] ${teamText(t)}`}>{TEAM_LABEL[t]}</p>
-            <div className={`flex items-center gap-1.5 sm:gap-2 ${t === "blue" ? "flex-row-reverse" : ""}`}>
-              <Tokens count={state.teams[t].interceptions} kind="intercept" />
+            <p className={`font-condensed text-[0.62rem] font-semibold uppercase tracking-[0.2em] ${teamText(side)}`}>{c.team[side]}</p>
+            <div className={`flex items-center gap-1.5 sm:gap-2 ${side === "blue" ? "flex-row-reverse" : ""}`}>
+              <Tokens count={state.teams[side].interceptions} kind="intercept" />
               <span className="h-4 w-px bg-lavender/20" />
-              <Tokens count={state.teams[t].misses} kind="miss" />
+              <Tokens count={state.teams[side].misses} kind="miss" />
             </div>
           </div>
         </div>
       ))}
       <div className="hidden flex-col items-center justify-center px-3 text-center sm:flex">
-        <p className="font-condensed text-[0.62rem] uppercase tracking-[0.3em] text-dusk">Round</p>
+        <p className="font-condensed text-[0.62rem] uppercase tracking-[0.3em] text-dusk">{c.rounds}</p>
         <p className="font-display text-2xl text-ivory">
           {state.round}
           <span className="text-sm text-dusk">/{state.settings.maxRounds}</span>
@@ -143,9 +268,10 @@ function WordCards({ words, team, compact = false }: { words: string[]; team: Te
 }
 
 function PrivateBadge() {
+  const c = useCopy(COMMON);
   return (
     <span className="flex items-center gap-2 rounded-full border border-ember/40 bg-ember/10 px-3 py-1.5 text-xs text-ember">
-      <ShieldAlert className="h-3.5 w-3.5" /> Private screen
+      <ShieldAlert className="h-3.5 w-3.5" /> {c.privateScreen}
     </span>
   );
 }
@@ -155,40 +281,44 @@ function PrivateBadge() {
 /* ------------------------------------------------------------------ */
 
 function WordsPhase({ state, team, onSeen }: { state: CipherState; team: Team; onSeen: () => void }) {
+  const t = useCopy(COPY);
+  const c = useCopy(COMMON);
   const [open, setOpen] = useState(false);
   if (!open) {
     return (
-      <PassScreen
-        name={TEAM_LABEL[team]}
-        team={team}
-        eyebrow={team === state.startingTeam ? "Secret words, first team" : "Secret words, second team"}
-        title={`${TEAM_LABEL[team]}, gather round`}
-        message={`${TEAM_LABEL[otherTeam(team)]}, look away. Only ${TEAM_LABEL[team]} may see its four secret words.`}
-        holdLabel="Hold to see your words"
-        onReveal={() => {
-          playSound("reveal");
-          setOpen(true);
-        }}
-      />
+      <>
+        <PassScreen
+          name={c.team[team]}
+          team={team}
+          eyebrow={t.wordsEyebrow}
+          title={t.gather(c.team[team])}
+          message={t.teamOnly(c.team[otherTeam(team)])}
+          holdLabel={t.seeWords}
+          onReveal={() => {
+            playSound("reveal");
+            setOpen(true);
+          }}
+        />
+        <TourStage game="cipher" stage="words" />
+      </>
     );
   }
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-5 py-10 text-center">
+    <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-4 py-8 text-center sm:px-5 sm:py-10">
       <div className="flex justify-center">
         <PrivateBadge />
       </div>
-      <p className={`eyebrow mt-6 ${teamText(team)}`}>{TEAM_LABEL[team]}</p>
-      <h2 className="mt-2 font-display text-3xl font-semibold sm:text-4xl">Your four sigils</h2>
-      <p className="mx-auto mt-3 max-w-md text-haze">Each word has a number. Codes point to these numbers, so remember which word sits where.</p>
-      <div className="mt-8">
+      <p className={`eyebrow mt-6 ${teamText(team)}`}>{c.team[team]}</p>
+      <h2 className="mt-2 font-display text-3xl font-semibold sm:text-4xl">{t.yourWords}</h2>
+      <div data-tour="words" className="mt-8">
         <WordCards words={state.teams[team].words} team={team} />
       </div>
-      <p className="mt-6 text-sm text-dusk">Your words return on your private screens whenever you encode or decode.</p>
       <div className="mx-auto mt-8 w-full max-w-sm">
         <GlassButton variant="primary" size="lg" className="w-full" icon={<EyeOff className="h-4 w-4" />} onClick={onSeen}>
-          Hide and continue
+          {t.hideContinue}
         </GlassButton>
       </div>
+      <TourStage game="cipher" stage="wordsOpen" />
     </div>
   );
 }
@@ -206,16 +336,18 @@ function EncodeView({
   const words = state.teams[team].words;
   const code = state.code ?? [];
   const encoder = currentEncoder(state);
+  const t = useCopy(COPY);
+  const c = useCopy(COMMON);
   const [clues, setClues] = useState(["", "", ""]);
   const [touched, setTouched] = useState(false);
   const notes = slotNotes(state, team);
 
-  const errors = clues.map((c, i) => {
-    const v = c.trim();
-    if (!v) return "Write a clue.";
+  const errors = clues.map((clue, i) => {
+    const v = clue.trim();
+    if (!v) return t.errEmpty;
     const word = words[code[i] - 1];
-    if (word && v.toUpperCase() === word.toUpperCase()) return "The clue cannot be the word itself.";
-    if (words.some((w) => v.toUpperCase().split(/\s+/).includes(w.toUpperCase()))) return "Do not use any of your words.";
+    if (word && v.toUpperCase() === word.toUpperCase()) return t.errSame;
+    if (words.some((w) => v.toUpperCase().split(/\s+/).includes(w.toUpperCase()))) return t.errWord;
     return null;
   });
   const valid = errors.every((e) => !e);
@@ -224,8 +356,8 @@ function EncodeView({
     <div className="mx-auto w-full max-w-3xl px-4 pb-[calc(env(safe-area-inset-bottom)+24px)] pt-5 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className={`eyebrow ${teamText(team)}`}>{TEAM_LABEL[team]} Encoder</p>
-          <p className="mt-1 font-display text-2xl text-ivory">{encoder.name}, here is your code</p>
+          <p className={`eyebrow ${teamText(team)}`}>{t.encoder(c.teamShort[team])}</p>
+          <p className="mt-1 font-display text-2xl text-ivory">{t.yourCode(encoder.name)}</p>
         </div>
         <PrivateBadge />
       </div>
@@ -247,8 +379,8 @@ function EncodeView({
           onSubmit(clues);
         }}
       >
-        <p className="font-condensed text-xs font-semibold uppercase tracking-[0.25em] text-lavender">Give one clue per digit, in order</p>
-        <div className="mt-4 space-y-3">
+        <p className="font-condensed text-xs font-semibold uppercase tracking-[0.25em] text-lavender">{t.perDigit}</p>
+        <div data-tour="code" className="mt-4 space-y-3">
           {code.map((digit, i) => (
             <div key={i}>
               <label className="flex items-center gap-3">
@@ -261,13 +393,13 @@ function EncodeView({
                   <span className="font-display text-3xl leading-none text-gold">{digit}</span>
                 </motion.span>
                 <span className="min-w-0 flex-1">
-                  <span className="block font-condensed text-[0.7rem] uppercase tracking-[0.2em] text-haze">Points to {words[digit - 1]}</span>
+                  <span className="block font-condensed text-[0.7rem] uppercase tracking-[0.2em] text-haze">{t.pointsTo(words[digit - 1])}</span>
                   <input
                     value={clues[i]}
                     maxLength={28}
-                    onChange={(e) => setClues((c) => c.map((x, j) => (j === i ? e.target.value : x)))}
-                    placeholder={`Clue ${i + 1}`}
-                    aria-label={`Clue for digit ${digit}`}
+                    onChange={(e) => setClues((prev) => prev.map((x, j) => (j === i ? e.target.value : x)))}
+                    placeholder={t.clueN(i + 1)}
+                    aria-label={t.clueFor(digit)}
                     autoComplete="off"
                     enterKeyHint={i < 2 ? "next" : "send"}
                     className="field mt-1"
@@ -280,27 +412,35 @@ function EncodeView({
           ))}
         </div>
         <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-          <GlassButton type="submit" variant={team === "red" ? "red" : "blue"} size="lg" className="flex-1" sound={false} icon={<Send className="h-4 w-4" />}>
-            Share the clues
+          <GlassButton
+            type="submit"
+            data-tour="share"
+            variant={team === "red" ? "red" : "blue"}
+            size="lg"
+            className="flex-1"
+            sound={false}
+            icon={<Send className="h-4 w-4" />}
+          >
+            {t.share}
           </GlassButton>
           <GlassButton type="button" variant="ghost" size="lg" icon={<EyeOff className="h-4 w-4" />} onClick={onHide}>
-            Hide
+            {c.hide}
           </GlassButton>
         </div>
-        <p className="mt-3 text-center text-xs text-dusk">Read the clues aloud after sharing. Sharing hides your code at once.</p>
       </form>
 
       <div className="mt-5">
         <NotesGrid team={team} notes={notes} words={words} />
       </div>
+      <TourStage game="cipher" stage="encode" />
     </div>
   );
 }
 
 function CluesList({ clues, team, code }: { clues: string[]; team: Team; code?: number[] }) {
   return (
-    <ol className="grid gap-2 sm:grid-cols-3">
-      {clues.map((c, i) => (
+    <ol data-tour="clues" className="grid gap-2 sm:grid-cols-3">
+      {clues.map((clue, i) => (
         <motion.li
           key={i}
           className={`flex items-center gap-3 rounded-2xl border px-4 py-3 ${teamBorder(team)}`}
@@ -308,8 +448,8 @@ function CluesList({ clues, team, code }: { clues: string[]; team: Team; code?: 
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: i * 0.12 }}
         >
-          <span className="font-condensed text-xs uppercase tracking-[0.2em] text-dusk">{["First", "Second", "Third"][i]}</span>
-          <span className="min-w-0 flex-1 truncate font-display text-lg text-ivory">{c}</span>
+          <span className="font-display text-base text-dusk">{i + 1}</span>
+          <span className="min-w-0 flex-1 truncate font-display text-lg text-ivory">{clue}</span>
           {code && (
             <motion.span
               className="flex h-9 w-9 items-center justify-center rounded-xl border border-gold/60 bg-gold/15 font-display text-xl text-gold"
@@ -329,16 +469,16 @@ function CluesList({ clues, team, code }: { clues: string[]; team: Team; code?: 
 function InterceptView({ state, onLock }: { state: PublicCipher; onLock: (guess: number[]) => void }) {
   const team = state.currentTeam;
   const rival = otherTeam(team);
+  const t = useCopy(COPY);
+  const c = useCopy(COMMON);
   const [guess, setGuess] = useState<(number | null)[]>([null, null, null]);
   return (
     <div className="mx-auto w-full max-w-3xl px-4 pb-[calc(env(safe-area-inset-bottom)+24px)] pt-5 sm:px-6">
       <Scoreboard state={state} />
       <div className="mt-6 text-center">
-        <p className={`eyebrow ${teamText(rival)}`}>Interception</p>
-        <h2 className="mt-2 font-display text-3xl font-semibold">{TEAM_LABEL[rival]}, crack their code</h2>
-        <p className="mx-auto mt-2 max-w-md text-sm text-haze">
-          {TEAM_LABEL[team]} stays silent. Study the clues and their old notes, then choose the code you believe they were given.
-        </p>
+        <p className={`eyebrow ${teamText(rival)}`}>{t.interception}</p>
+        <h2 className="mt-2 text-balance font-display text-3xl font-semibold">{t.crack(c.team[rival])}</h2>
+        <p className="mx-auto mt-2 max-w-md text-sm text-haze">{t.silent(c.team[team])}</p>
       </div>
       <div className="mt-6">
         <CluesList clues={state.clues ?? []} team={team} />
@@ -353,12 +493,13 @@ function InterceptView({ state, onLock }: { state: PublicCipher; onLock: (guess:
           icon={<Crosshair className="h-4 w-4" />}
           onClick={() => isComplete(guess) && onLock(guess)}
         >
-          Lock interception
+          {t.lockIntercept}
         </GlassButton>
       </div>
       <div className="mt-5">
         <NotesGrid team={team} notes={slotNotes(state, team)} />
       </div>
+      <TourStage game="cipher" stage="intercept" />
     </div>
   );
 }
@@ -366,17 +507,19 @@ function InterceptView({ state, onLock }: { state: PublicCipher; onLock: (guess:
 function DecodePhase({ state, onLock }: { state: CipherState; onLock: (guess: number[]) => void }) {
   const team = state.currentTeam;
   const encoder = currentEncoder(state);
+  const t = useCopy(COPY);
+  const c = useCopy(COMMON);
   const [open, setOpen] = useState(false);
   const [guess, setGuess] = useState<(number | null)[]>([null, null, null]);
   if (!open) {
     return (
       <PassScreen
-        name={TEAM_LABEL[team]}
+        name={c.team[team]}
         team={team}
-        eyebrow={canIntercept(state) ? "Interception locked" : "Decode"}
-        title={`${TEAM_LABEL[team]}, decode your clues`}
-        message={`${TEAM_LABEL[otherTeam(team)]}, look away. ${encoder.name} stays silent while the team decides.`}
-        holdLabel="Hold to decode"
+        eyebrow={canIntercept(state) ? t.locked : t.decode}
+        title={t.decodeTitle(c.team[team])}
+        message={t.decodeMsg(c.team[otherTeam(team)], encoder.name)}
+        holdLabel={t.holdDecode}
         onReveal={() => {
           playSound("reveal");
           setOpen(true);
@@ -388,8 +531,8 @@ function DecodePhase({ state, onLock }: { state: CipherState; onLock: (guess: nu
     <div className="mx-auto w-full max-w-3xl px-4 pb-[calc(env(safe-area-inset-bottom)+24px)] pt-5 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className={`eyebrow ${teamText(team)}`}>{TEAM_LABEL[team]} decodes</p>
-          <p className="mt-1 font-display text-2xl text-ivory">Which numbers did {encoder.name} mean?</p>
+          <p className={`eyebrow ${teamText(team)}`}>{t.decodes(c.team[team])}</p>
+          <p className="mt-1 font-display text-2xl text-ivory">{t.whichNumbers(encoder.name)}</p>
         </div>
         <PrivateBadge />
       </div>
@@ -406,14 +549,16 @@ function DecodePhase({ state, onLock }: { state: CipherState; onLock: (guess: nu
           icon={<KeyRound className="h-4 w-4" />}
           onClick={() => isComplete(guess) && onLock(guess)}
         >
-          Lock our answer
+          {t.lockAnswer}
         </GlassButton>
       </div>
+      <TourStage game="cipher" stage="decode" />
     </div>
   );
 }
 
 function Verdict({ ok, label, guess, good, bad }: { ok: boolean; label: string; guess: number[] | null; good: string; bad: string }) {
+  const t = useCopy(COPY);
   return (
     <motion.div
       className={`flex items-center gap-3 rounded-2xl border px-4 py-3 ${ok ? "border-gold/40 bg-gold/10" : "border-lavender/15 bg-ink/40"}`}
@@ -428,7 +573,7 @@ function Verdict({ ok, label, guess, good, bad }: { ok: boolean; label: string; 
         <p className="text-sm text-haze">{label}</p>
         <p className="font-display text-lg text-ivory">{ok ? good : bad}</p>
       </div>
-      <span className="font-display text-xl tracking-[0.3em] text-ivory">{guess ? guess.join("") : "None"}</span>
+      <span className="font-display text-xl tracking-[0.3em] text-ivory">{guess ? guess.join("") : t.none}</span>
     </motion.div>
   );
 }
@@ -436,14 +581,16 @@ function Verdict({ ok, label, guess, good, bad }: { ok: boolean; label: string; 
 function RevealView({ state, record, onContinue }: { state: PublicCipher; record: CipherRecord; onContinue: () => void }) {
   const team = record.team;
   const rival = otherTeam(team);
+  const t = useCopy(COPY);
+  const c = useCopy(COMMON);
   return (
     <div className="mx-auto w-full max-w-3xl px-4 pb-[calc(env(safe-area-inset-bottom)+24px)] pt-5 sm:px-6">
-      <Scoreboard state={state} />
+      <Scoreboard state={state} tour />
       <div className="mt-6 text-center">
         <p className={`eyebrow ${teamText(team)}`}>
-          Round {record.round} · {TEAM_LABEL[team]}
+          {c.round(record.round)} · {c.team[team]}
         </p>
-        <h2 className="mt-2 font-display text-3xl font-semibold">The code was</h2>
+        <h2 className="mt-2 font-display text-3xl font-semibold">{t.codeWas}</h2>
         <div className="mt-4 flex justify-center gap-3">
           {record.code.map((d, i) => (
             <motion.span
@@ -465,25 +612,26 @@ function RevealView({ state, record, onContinue }: { state: PublicCipher; record
         {record.intercept && (
           <Verdict
             ok={record.intercepted}
-            label={`${TEAM_LABEL[rival]} intercepted`}
+            label={t.intercepted(c.team[rival])}
             guess={record.intercept}
-            good="Intercepted. They earn a gold token."
-            bad="The interception missed."
+            good={t.interceptGood}
+            bad={t.interceptBad}
           />
         )}
         <Verdict
           ok={record.decoded}
-          label={`${TEAM_LABEL[team]} decoded`}
+          label={t.decoded(c.team[team])}
           guess={record.decode}
-          good="Message received."
-          bad="Miscommunication. They take a dark token."
+          good={t.decodeGood}
+          bad={t.decodeBad}
         />
       </div>
       <motion.div className="mt-8" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.8 }}>
         <GlassButton variant="primary" size="lg" className="w-full" sound="turn" onClick={onContinue}>
-          Continue
+          {c.continue}
         </GlassButton>
       </motion.div>
+      <TourStage game="cipher" stage="reveal" />
     </div>
   );
 }
@@ -499,6 +647,10 @@ function CipherResults({
   onLobby: () => void;
   onDashboard: () => void;
 }) {
+  const t = useCopy(COPY);
+  const c = useCopy(COMMON);
+  const lang = useLang();
+  const formatDuration = useDuration();
   if (state.phase.kind !== "over") return null;
   const { winner, reason } = state.phase;
   const duration = Math.round(((state.endedAt ?? state.startedAt) - state.startedAt) / 1000);
@@ -515,43 +667,43 @@ function CipherResults({
             </svg>
           )
         }
-        eyebrow="The ciphers are broken"
-        title={winner === "draw" ? "A perfect draw" : `${TEAM_LABEL[winner]} wins`}
+        eyebrow={t.overEyebrow}
+        title={winner === "draw" ? t.drawTitle : c.wins(c.team[winner])}
         titleClass={winner === "draw" ? "text-gold" : teamText(winner)}
-        subtitle={reason}
+        subtitle={cipherReasonText(reason, winner, lang)}
       />
       <div className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Stat icon={<Sparkles className="h-5 w-5" />} label="Rounds" value={state.round} />
-        <Stat icon={<Scroll className="h-5 w-5" />} label="Time" value={formatDuration(duration)} />
-        <Stat icon={<Crosshair className="h-5 w-5" />} label="Red intercepts" value={state.teams.red.interceptions} />
-        <Stat icon={<Crosshair className="h-5 w-5" />} label="Blue intercepts" value={state.teams.blue.interceptions} />
+        <Stat icon={<Sparkles className="h-5 w-5" />} label={c.rounds} value={state.round} />
+        <Stat icon={<Scroll className="h-5 w-5" />} label={c.time} value={formatDuration(duration)} />
+        <Stat icon={<Crosshair className="h-5 w-5" />} label={t.interceptsOf(c.teamShort.red)} value={state.teams.red.interceptions} />
+        <Stat icon={<Crosshair className="h-5 w-5" />} label={t.interceptsOf(c.teamShort.blue)} value={state.teams.blue.interceptions} />
       </div>
-      <ResultsSection title="The secret words">
+      <ResultsSection title={t.secretWords}>
         <div className="grid gap-4 sm:grid-cols-2">
-          {TEAMS.map((t) => (
-            <div key={t}>
-              <p className={`mb-2 font-condensed text-xs font-semibold uppercase tracking-[0.25em] ${teamText(t)}`}>
-                {TEAM_LABEL[t]}: {teamMembers(state, t).map((p) => p.name).join(", ")}
+          {TEAMS.map((side) => (
+            <div key={side}>
+              <p className={`mb-2 font-condensed text-xs font-semibold uppercase tracking-[0.25em] ${teamText(side)}`}>
+                {c.team[side]}: {teamMembers(state, side).map((p) => p.name).join(", ")}
               </p>
-              <WordCards words={state.teams[t].words} team={t} compact />
+              <WordCards words={state.teams[side].words} team={side} compact />
             </div>
           ))}
         </div>
       </ResultsSection>
-      <ResultsSection title="Every transmission">
+      <ResultsSection title={t.transmissions}>
         <ol className="space-y-2">
           {state.records.map((r, i) => (
             <li key={i} className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-lavender/10 bg-ink/40 px-4 py-2.5 text-sm">
-              <span className={`font-condensed text-xs uppercase tracking-[0.2em] ${teamText(r.team)}`}>R{r.round}</span>
+              <span className={`font-condensed text-xs uppercase tracking-[0.2em] ${teamText(r.team)}`}>{t.roundShort(r.round)}</span>
               <span className="min-w-0 flex-1 text-ivory">{r.clues.join(" / ")}</span>
               <span className="font-display tracking-[0.25em] text-gold">{r.code.join("")}</span>
-              {r.intercepted && <Crosshair className="h-4 w-4 text-gold" aria-label="Intercepted" />}
-              {!r.decoded && <X className="h-4 w-4 text-ember" aria-label="Miscommunication" />}
+              {r.intercepted && <Crosshair className="h-4 w-4 text-gold" aria-label={t.interceptedAria} />}
+              {!r.decoded && <X className="h-4 w-4 text-ember" aria-label={t.missAria} />}
             </li>
           ))}
         </ol>
       </ResultsSection>
-      <ResultsActions onRematch={onRematch} onLobby={onLobby} onDashboard={onDashboard} rematchLabel="New words, same teams" />
+      <ResultsActions onRematch={onRematch} onLobby={onLobby} onDashboard={onDashboard} rematchLabel={t.rematch} />
     </div>
   );
 }
@@ -561,6 +713,8 @@ function CipherResults({
 /* ------------------------------------------------------------------ */
 
 export function CipherApp() {
+  const t = useCopy(COPY);
+  const c = useCopy(COMMON);
   const gate = useGate();
   const later = useLater();
   const [stored, setLobby] = usePersistentState<CipherLobby>("cipher:lobby", DEFAULT_LOBBY);
@@ -577,8 +731,12 @@ export function CipherApp() {
     setDealing(true);
     playSound("whoosh");
     later(() => {
-      const players = finalizeNames(roster).map((p) => ({ id: p.id, name: p.name, team: p.team }));
-      start(createCipher({ players, settings, rng: cryptoRng(), now: Date.now() }));
+      const rng = cryptoRng();
+      const lang = getLang();
+      const players = finalizeNames(roster, COMMON[lang].player).map((p) => ({ id: p.id, name: p.name, team: p.team }));
+      // Eight words this device has not dealt lately.
+      const words = pickFresh(`cipher:${lang}`, SIGILS_BY_LANG[lang], 8, rng);
+      start(createCipher({ players, settings, words, rng, now: Date.now() }));
       setDealing(false);
     }, 1300);
   };
@@ -593,9 +751,11 @@ export function CipherApp() {
       durationSec: Math.round(((state.endedAt ?? state.startedAt) - state.startedAt) / 1000),
       winnerLabel: winner === "draw" ? "Draw" : TEAM_LABEL[winner],
       winnerTeam: winner === "draw" ? null : winner,
+      winnerKey: winner,
+      outcome: { code: "cipher", reason, winner },
       players: state.players.map((p) => p.name),
       winners: winner === "draw" ? [] : state.players.filter((p) => p.team === winner).map((p) => p.name),
-      summary: reason,
+      summary: cipherReasonText(reason, winner, "en"),
     });
   }, [state]);
 
@@ -616,43 +776,40 @@ export function CipherApp() {
     screen = <div className="flex-1" />;
   } else if (!state) {
     key = "lobby";
+    const lobbyProblem = validateTeams(lobby.players);
     screen = (
       <LobbyFrame
         gameId="cipher"
-        playersHint="4 to 12 players"
-        footnote="Tap a team badge to switch teams. The Encoder role rotates through each team automatically."
-        error={validateTeams(lobby.players)}
-        ready={`${lobby.players.length} players ready. Two teams, eight secret words.`}
+        playersHint={t.hint}
+        error={lobbyProblem ? c.needPlayers(c.team[lobbyProblem.team], lobbyProblem.min) : null}
+        ready={t.ready(lobby.players.length)}
         onStart={() => launch(lobby.players, lobby.settings)}
         players={<RosterEditor players={lobby.players} onChange={(p) => setLobby({ ...lobby, players: p })} min={4} max={12} />}
         settings={
           <>
-            <Field label="Game length" hint="Rounds">
+            <Field label={t.length}>
               <Segmented
-                label="Game length"
+                label={t.length}
                 value={lobby.settings.maxRounds}
                 onChange={(v) => setLobby({ ...lobby, settings: { ...lobby.settings, maxRounds: v } })}
                 options={[
-                  { value: 6, label: "Short", hint: "6 rounds" },
-                  { value: 8, label: "Classic", hint: "8 rounds" },
-                  { value: 10, label: "Long", hint: "10 rounds" },
+                  { value: 6, label: "6" },
+                  { value: 8, label: "8" },
+                  { value: 10, label: "10" },
                 ]}
               />
             </Field>
-            <Field label="Interceptions begin">
+            <Field label={t.interceptFrom}>
               <Segmented
-                label="Interceptions begin"
+                label={t.interceptFrom}
                 value={lobby.settings.interceptFrom}
                 onChange={(v) => setLobby({ ...lobby, settings: { ...lobby.settings, interceptFrom: v } })}
                 options={[
-                  { value: 1, label: "Round one", hint: "Bold" },
-                  { value: 2, label: "Round two", hint: "Recommended" },
+                  { value: 1, label: t.roundN(1) },
+                  { value: 2, label: t.roundN(2) },
                 ]}
               />
             </Field>
-            <div className="rounded-2xl border border-lavender/10 bg-ink/40 p-4 text-sm text-haze">
-              Two gold tokens win. Two dark tokens lose. If neither happens, the better record after the last round wins.
-            </div>
           </>
         }
       />
@@ -669,15 +826,18 @@ export function CipherApp() {
         const enc = currentEncoder(state);
         key = `handoff-${state.round}-${state.currentTeam}`;
         screen = (
-          <PassScreen
-            name={enc.name}
-            team={state.currentTeam}
-            eyebrow={`Round ${state.round} · ${TEAM_LABEL[state.currentTeam]} Encoder`}
-            message={`Only ${enc.name} may see the next screen. Everyone else, eyes off the phone.`}
-            holdLabel="Hold to see the code"
-            onReveal={() => dispatch({ type: "openEncode", rng: cryptoRng() })}
-            footer={<Scoreboard state={publicCipher(state)} />}
-          />
+          <>
+            <PassScreen
+              name={enc.name}
+              team={state.currentTeam}
+              eyebrow={t.handoff(state.round, c.teamShort[state.currentTeam])}
+              message={t.onlyYou(enc.name)}
+              holdLabel={t.seeCode}
+              onReveal={() => dispatch({ type: "openEncode", rng: cryptoRng() })}
+              footer={<Scoreboard state={publicCipher(state)} />}
+            />
+            <TourStage game="cipher" stage="handoff" />
+          </>
         );
         break;
       }
@@ -746,7 +906,7 @@ export function CipherApp() {
           {screen}
         </motion.div>
       </AnimatePresence>
-      <AnimatePresence>{dealing && <DealOverlay label="Sealing the ciphers" />}</AnimatePresence>
+      <AnimatePresence>{dealing && <DealOverlay label={t.dealing} />}</AnimatePresence>
     </GameShell>
   );
 }

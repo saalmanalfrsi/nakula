@@ -1,7 +1,6 @@
-import { Compass, Home } from "lucide-react";
 import { Fireflies, Petals, Stars } from "@/components/art/Atmosphere";
 import { Wordmark } from "@/components/brand/Wordmark";
-import { GlassButton } from "@/components/ui/GlassButton";
+import { NotFoundBody } from "@/components/site/NotFoundBody";
 
 export default function NotFound() {
   return (
@@ -15,17 +14,7 @@ export default function NotFound() {
           <use href="#nk-lantern" />
         </svg>
       </div>
-      <p className="eyebrow mt-10">Error 404</p>
-      <h1 className="title-xl mt-4">Lost in the mist</h1>
-      <p className="lead mx-auto mt-5 max-w-md">This path leads nowhere. Follow the lantern back to the shrine.</p>
-      <div className="mt-10 flex flex-wrap justify-center gap-3">
-        <GlassButton href="/" variant="primary" size="lg" icon={<Home className="h-4 w-4" />}>
-          Back home
-        </GlassButton>
-        <GlassButton href="/games" variant="secondary" size="lg" icon={<Compass className="h-4 w-4" />}>
-          Explore games
-        </GlassButton>
-      </div>
+      <NotFoundBody />
       <Wordmark className="absolute bottom-8 h-4 w-auto text-ivory/30" />
     </main>
   );

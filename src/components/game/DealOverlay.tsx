@@ -4,7 +4,7 @@ import { motion } from "motion/react";
 import { Monogram } from "@/components/brand/Wordmark";
 
 /** Short animated interlude between the lobby and the first screen of a game. */
-export function DealOverlay({ label = "Dealing the cards" }: { label?: string }) {
+export function DealOverlay({ label }: { label: string }) {
   return (
     <motion.div
       className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-midnight/90 backdrop-blur-md"

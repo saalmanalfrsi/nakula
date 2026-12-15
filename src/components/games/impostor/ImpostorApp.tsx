@@ -7,17 +7,22 @@ import { DealOverlay } from "@/components/game/DealOverlay";
 import { GameShell } from "@/components/game/GameShell";
 import { LobbyFrame } from "@/components/game/LobbyFrame";
 import { Avatar, PassScreen } from "@/components/game/PassScreen";
-import { formatDuration, ResultsActions, ResultsHero, ResultsSection, Stat } from "@/components/game/ResultsParts";
+import { ResultsActions, ResultsHero, ResultsSection, Stat, useDuration } from "@/components/game/ResultsParts";
 import { NameList } from "@/components/game/RosterEditor";
 import { useGameSession, usePersistentState } from "@/components/game/useGameSession";
 import { useLater } from "@/components/game/useLater";
 import { useGate } from "@/components/transitions/Gate";
+import { TourStage } from "@/components/tour/Tour";
 import { Field, Segmented, Toggle } from "@/components/ui/controls";
 import { GlassButton } from "@/components/ui/GlassButton";
-import { cryptoRng } from "@/lib/random";
+import { defineCopy, getLang, useCopy, useLang, type Lang } from "@/lib/i18n";
+import { cryptoRng, pick, type Rng } from "@/lib/random";
+import { impReasonText } from "@/lib/records";
 import { playSound } from "@/lib/sound";
 import { haptic } from "@/lib/settings";
 import { recordGame } from "@/lib/stats";
+import { COMMON } from "@/lib/strings";
+import { pickFresh } from "@/lib/games/fresh";
 import { finalizeNames } from "@/lib/games/teams";
 import {
   aliveOrder,
@@ -35,13 +40,182 @@ import {
   type ImpState,
   type PublicImp,
   type SecretCard,
+  type ImpostorDeal,
   type Tally,
 } from "@/lib/games/impostor/engine";
-import { CATEGORY_LABEL, type ImpostorCategory } from "@/lib/games/impostor/words";
+import { CATEGORIES, CATEGORY_LABELS, PAIRS_BY_LANG, type ImpostorCategory } from "@/lib/games/impostor/words";
 
 interface ImpLobby {
   names: { id: string; name: string }[];
   settings: ImpSettings;
+}
+
+const COPY = defineCopy({
+  en: {
+    youAre: "You are",
+    yourWord: "Your secret word",
+    impostor: "The Impostor",
+    category: (c: string) => `Category: ${c}`,
+    impNote: "No word for you. Blend in and work out theirs.",
+    civNote: "Describe it with one subtle word.",
+    hidePass: (name: string) => `Hide and pass to ${name}`,
+    hideStart: "Hide and start",
+    progress: (n: number, total: number) => `Player ${n} of ${total}`,
+    secretN: (n: number, total: number) => `Secret ${n} of ${total}`,
+    holdSecret: "Hold to see your secret",
+    clueOf: (round: number, n: number, total: number) => `Round ${round} · Clue ${n} of ${total}`,
+    yourClue: (name: string) => `${name}, your clue`,
+    sayOne: "Say one word out loud.",
+    note: "Note",
+    optional: "Optional",
+    next: (name: string) => `Next: ${name}`,
+    allSpoke: "Everyone has spoken",
+    whoNot: "Who does not belong?",
+    noClues: "No clues noted.",
+    another: "Another round",
+    startVote: "Start the vote",
+    out: (names: string) => `Out: ${names}`,
+    ballotN: (n: number, total: number) => `Ballot ${n} of ${total}`,
+    holdVote: "Hold to vote",
+    ballot: "Secret ballot",
+    whoImp: (name: string) => `${name}, who is the Impostor?`,
+    cast: "Cast my vote",
+    openVote: "Open vote",
+    pointThree: "Point on three",
+    pointNote: "Tap the player most people point at.",
+    tie: "It was a tie",
+    revealPlayer: "Reveal this player",
+    verdict: "The verdict",
+    revealedAs: "is revealed as...",
+    anImpostor: "An Impostor",
+    aCivilian: "A Civilian",
+    leaves: (name: string) => `${name} leaves the game`,
+    tied: "A tied vote",
+    tiedNote: "No one leaves this round.",
+    lastChance: "One last chance",
+    nameWord: (name: string) => `${name}, name the secret word`,
+    lastNote: (c: string) => `Guess it right to steal the win. Category: ${c}.`,
+    yourGuess: "Your guess",
+    lockGuess: "Lock the guess",
+    masksFall: "The masks fall",
+    shadows: "The shadows prevail",
+    civWin: "Civilians win",
+    impsWin: "Impostors win",
+    impWin: "The Impostor wins",
+    clues: "Clues",
+    secrets: "The secrets",
+    civWord: "Civilian word",
+    impostors: "Impostors",
+    impostorOne: "Impostor",
+    theirWord: (w: string) => `Their word was ${w}`,
+    noWord: "Played without a word",
+    eliminations: "Eliminations",
+    civilian: "Civilian",
+    everyClue: "Every clue",
+    rematch: "New secrets, same table",
+    hint: "3 to 12",
+    ready: (n: number) => `${n} players ready`,
+    mode: "Impostor mode",
+    twin: "Twin word",
+    blind: "Blind",
+    count: "Impostors",
+    twoNeed: "Two need 6 players",
+    one: "One",
+    two: "Two",
+    categoryLabel: "Category",
+    random: "Random",
+    voting: "Voting",
+    secret: "Secret ballot",
+    open: "Open table",
+    lastGuess: "Last chance guess",
+    dealing: "Choosing the impostor",
+  },
+  id: {
+    youAre: "Kamu adalah",
+    yourWord: "Kata rahasiamu",
+    impostor: "Sang Impostor",
+    category: (c: string) => `Kategori: ${c}`,
+    impNote: "Kamu tidak punya kata. Berbaurlah dan tebak kata mereka.",
+    civNote: "Jelaskan dengan satu kata yang halus.",
+    hidePass: (name: string) => `Tutup dan oper ke ${name}`,
+    hideStart: "Tutup dan mulai",
+    progress: (n: number, total: number) => `Pemain ${n} dari ${total}`,
+    secretN: (n: number, total: number) => `Rahasia ${n} dari ${total}`,
+    holdSecret: "Tahan untuk melihat rahasiamu",
+    clueOf: (round: number, n: number, total: number) => `Ronde ${round} · Petunjuk ${n} dari ${total}`,
+    yourClue: (name: string) => `${name}, giliranmu`,
+    sayOne: "Ucapkan satu kata dengan lantang.",
+    note: "Catatan",
+    optional: "Opsional",
+    next: (name: string) => `Berikutnya: ${name}`,
+    allSpoke: "Semua sudah bicara",
+    whoNot: "Siapa yang beda sendiri?",
+    noClues: "Tidak ada catatan.",
+    another: "Satu ronde lagi",
+    startVote: "Mulai voting",
+    out: (names: string) => `Keluar: ${names}`,
+    ballotN: (n: number, total: number) => `Suara ${n} dari ${total}`,
+    holdVote: "Tahan untuk memilih",
+    ballot: "Voting rahasia",
+    whoImp: (name: string) => `${name}, siapa Impostornya?`,
+    cast: "Kirim pilihanku",
+    openVote: "Voting terbuka",
+    pointThree: "Tunjuk di hitungan tiga",
+    pointNote: "Ketuk pemain yang paling banyak ditunjuk.",
+    tie: "Hasilnya seri",
+    revealPlayer: "Buka pemain ini",
+    verdict: "Putusan",
+    revealedAs: "ternyata adalah...",
+    anImpostor: "Impostor",
+    aCivilian: "Warga",
+    leaves: (name: string) => `${name} keluar dari permainan`,
+    tied: "Suara seri",
+    tiedNote: "Tidak ada yang keluar ronde ini.",
+    lastChance: "Kesempatan terakhir",
+    nameWord: (name: string) => `${name}, sebutkan kata rahasianya`,
+    lastNote: (c: string) => `Tebak dengan benar untuk mencuri kemenangan. Kategori: ${c}.`,
+    yourGuess: "Tebakanmu",
+    lockGuess: "Kunci tebakan",
+    masksFall: "Topeng terbuka",
+    shadows: "Bayangan menang",
+    civWin: "Warga menang",
+    impsWin: "Para Impostor menang",
+    impWin: "Impostor menang",
+    clues: "Petunjuk",
+    secrets: "Rahasianya",
+    civWord: "Kata warga",
+    impostors: "Para Impostor",
+    impostorOne: "Impostor",
+    theirWord: (w: string) => `Katanya: ${w}`,
+    noWord: "Main tanpa kata",
+    eliminations: "Tereliminasi",
+    civilian: "Warga",
+    everyClue: "Semua petunjuk",
+    rematch: "Rahasia baru, pemain sama",
+    hint: "3 sampai 12",
+    ready: (n: number) => `${n} pemain siap`,
+    mode: "Mode Impostor",
+    twin: "Kata kembar",
+    blind: "Buta",
+    count: "Jumlah Impostor",
+    twoNeed: "Dua butuh 6 pemain",
+    one: "Satu",
+    two: "Dua",
+    categoryLabel: "Kategori",
+    random: "Acak",
+    voting: "Voting",
+    secret: "Rahasia",
+    open: "Terbuka",
+    lastGuess: "Tebakan terakhir",
+    dealing: "Memilih impostor",
+  },
+});
+
+/** Pick a category and a pair this device has not dealt lately. */
+function dealFor(lang: Lang, setting: ImpSettings["category"], rng: Rng): ImpostorDeal {
+  const category: ImpostorCategory = setting === "random" ? pick(CATEGORIES, rng) : setting;
+  const [pair] = pickFresh(`imp:${lang}:${category}`, PAIRS_BY_LANG[lang][category], 1, rng, (p) => p.join("|"));
+  return { category, categoryLabel: CATEGORY_LABELS[lang][category], pair };
 }
 
 const DEFAULT_LOBBY: ImpLobby = {
@@ -72,6 +246,7 @@ function MaskEmblem({ kind, className = "h-20 w-20" }: { kind: "oni" | "lantern"
 }
 
 function SecretView({ card, category, onHide, nextName }: { card: SecretCard; category: string; onHide: () => void; nextName: string | null }) {
+  const t = useCopy(COPY);
   return (
     <div className="flex flex-1 flex-col items-center justify-center px-6 py-10 text-center">
       <div className="perspective">
@@ -89,22 +264,18 @@ function SecretView({ card, category, onHide, nextName }: { card: SecretCard; ca
           <div aria-hidden className="absolute inset-2 rounded-[20px] border border-ivory/20" />
           <MaskEmblem kind={card.isImpostor ? "oni" : "lantern"} className="relative h-20 w-20" />
           <p className="relative mt-5 font-condensed text-xs font-semibold uppercase tracking-[0.3em] text-haze">
-            {card.isImpostor ? "You are" : "Your secret word"}
+            {card.isImpostor ? t.youAre : t.yourWord}
           </p>
           <p className={`relative mt-2 font-display text-3xl font-semibold ${card.isImpostor ? "text-ember" : "text-ivory"}`}>
-            {card.isImpostor ? "The Impostor" : card.word}
+            {card.isImpostor ? t.impostor : card.word}
           </p>
-          <p className="relative mt-4 rounded-full border border-lavender/20 bg-ink/40 px-3 py-1 text-xs text-haze">Category: {category}</p>
+          <p className="relative mt-4 rounded-full border border-lavender/20 bg-ink/40 px-3 py-1 text-xs text-haze">{t.category(category)}</p>
         </motion.div>
       </div>
-      <p className="mx-auto mt-8 max-w-sm text-haze">
-        {card.isImpostor
-          ? "You have no word. Listen to the others, blend in, and try to work out what they share."
-          : "Describe it with one subtle word when your turn comes. Someone at this table may not share it."}
-      </p>
+      <p className="mx-auto mt-8 max-w-xs text-balance text-haze">{card.isImpostor ? t.impNote : t.civNote}</p>
       <div className="mt-8 w-full max-w-sm">
         <GlassButton variant="primary" size="lg" className="w-full" icon={<EyeOff className="h-4 w-4" />} onClick={onHide}>
-          {nextName ? `Hide and pass to ${nextName}` : "Hide and start"}
+          {nextName ? t.hidePass(nextName) : t.hideStart}
         </GlassButton>
       </div>
     </div>
@@ -120,12 +291,13 @@ function RevealPhase({
   index: number;
   onNext: () => void;
 }) {
+  const t = useCopy(COPY);
   const [open, setOpen] = useState(false);
   const player = state.players[index];
   const next = state.players[index + 1]?.name ?? null;
   return (
     <div className="flex flex-1 flex-col">
-      <div className="flex justify-center gap-1.5 pt-6" aria-label={`Player ${index + 1} of ${state.players.length}`}>
+      <div className="flex justify-center gap-1.5 pt-6" aria-label={t.progress(index + 1, state.players.length)}>
         {state.players.map((p, i) => (
           <span key={p.id} className={`h-1.5 rounded-full transition-all duration-500 ${i < index ? "w-4 bg-gold/70" : i === index ? "w-8 bg-blush" : "w-4 bg-lavender/20"}`} />
         ))}
@@ -133,41 +305,45 @@ function RevealPhase({
       {open ? (
         <SecretView card={secretFor(state, player.id)} category={state.categoryLabel} nextName={next} onHide={onNext} />
       ) : (
-        <PassScreen
-          name={player.name}
-          eyebrow={`Secret ${index + 1} of ${state.players.length}`}
-          holdLabel="Hold to see your secret"
-          onReveal={() => {
-            playSound("reveal");
-            setOpen(true);
-          }}
-        />
+        <>
+          <PassScreen
+            name={player.name}
+            eyebrow={t.secretN(index + 1, state.players.length)}
+            holdLabel={t.holdSecret}
+            onReveal={() => {
+              playSound("reveal");
+              setOpen(true);
+            }}
+          />
+          <TourStage game="impostor" stage="reveal" />
+        </>
       )}
     </div>
   );
 }
 
 function ClueLog({ state, clues }: { state: PublicImp; clues: ImpClue[] }) {
+  const c = useCopy(COMMON);
   if (!clues.length) return null;
-  const rounds = Array.from(new Set(clues.map((c) => c.round)));
+  const rounds = Array.from(new Set(clues.map((clue) => clue.round)));
   return (
     <div className="space-y-3">
       {rounds.map((r) => (
         <div key={r}>
-          <p className="mb-2 font-condensed text-[0.68rem] font-semibold uppercase tracking-[0.25em] text-lavender">Round {r}</p>
+          <p className="mb-2 font-condensed text-[0.68rem] font-semibold uppercase tracking-[0.25em] text-lavender">{c.round(r)}</p>
           <div className="flex flex-wrap gap-2">
             {clues
-              .filter((c) => c.round === r)
-              .map((c, i) => (
+              .filter((clue) => clue.round === r)
+              .map((clue, i) => (
                 <motion.span
-                  key={`${c.playerId}-${i}`}
+                  key={`${clue.playerId}-${i}`}
                   className="flex items-center gap-2 rounded-full border border-lavender/15 bg-ink/50 py-1 pl-1 pr-3 text-sm"
                   initial={{ opacity: 0, scale: 0.9 }}
                   animate={{ opacity: 1, scale: 1 }}
                 >
-                  <Avatar name={nameOf(state, c.playerId)} size="sm" />
-                  <span className="text-haze">{nameOf(state, c.playerId)}</span>
-                  <span className="font-semibold text-ivory">{c.text}</span>
+                  <Avatar name={nameOf(state, clue.playerId)} size="sm" />
+                  <span className="text-haze">{nameOf(state, clue.playerId)}</span>
+                  <span className="font-semibold text-ivory">{clue.text}</span>
                 </motion.span>
               ))}
           </div>
@@ -180,20 +356,22 @@ function ClueLog({ state, clues }: { state: PublicImp; clues: ImpClue[] }) {
 function CluePhase({ state, index, onSubmit }: { state: PublicImp; index: number; onSubmit: (text: string) => void }) {
   const speakers = aliveOrder(state);
   const speaker = speakers[index];
+  const t = useCopy(COPY);
   const [text, setText] = useState("");
   return (
     <div className="mx-auto w-full max-w-2xl px-5 pb-[calc(env(safe-area-inset-bottom)+24px)] pt-8">
       <div className="text-center">
-        <p className="eyebrow">
-          Round {state.round} · Clue {index + 1} of {speakers.length}
-        </p>
-        <motion.div key={speaker} className="mt-6 flex justify-center" initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
-          <Avatar name={nameOf(state, speaker)} size="xl" />
-        </motion.div>
-        <h2 className="mt-5 font-display text-3xl font-semibold sm:text-4xl">{nameOf(state, speaker)}, your clue</h2>
-        <p className="mx-auto mt-3 max-w-md text-haze">Say one word about your secret out loud. Not too obvious, not too vague. Then note it below for everyone.</p>
+        <p className="eyebrow">{t.clueOf(state.round, index + 1, speakers.length)}</p>
+        <div data-tour="speaker">
+          <motion.div key={speaker} className="mt-6 flex justify-center" initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
+            <Avatar name={nameOf(state, speaker)} size="xl" />
+          </motion.div>
+          <h2 className="mt-5 text-balance font-display text-3xl font-semibold sm:text-4xl">{t.yourClue(nameOf(state, speaker))}</h2>
+          <p className="mx-auto mt-2 max-w-md text-haze">{t.sayOne}</p>
+        </div>
       </div>
       <form
+        data-tour="note"
         className="panel mt-8 rounded-3xl p-4 sm:p-6"
         onSubmit={(e) => {
           e.preventDefault();
@@ -203,54 +381,57 @@ function CluePhase({ state, index, onSubmit }: { state: PublicImp; index: number
         }}
       >
         <label htmlFor="imp-clue" className="font-condensed text-xs font-semibold uppercase tracking-[0.25em] text-lavender">
-          Clue note
+          {t.note}
         </label>
         <input
           id="imp-clue"
           value={text}
           onChange={(e) => setText(e.target.value)}
           maxLength={24}
-          placeholder="Optional"
+          placeholder={t.optional}
           autoComplete="off"
           enterKeyHint="next"
           className="field mt-2"
         />
         <GlassButton type="submit" variant="primary" size="lg" className="mt-4 w-full" sound={false} iconRight={<ArrowRight className="h-4 w-4" />}>
-          {index + 1 < speakers.length ? `Next: ${nameOf(state, speakers[index + 1])}` : "Everyone has spoken"}
+          {index + 1 < speakers.length ? t.next(nameOf(state, speakers[index + 1])) : t.allSpoke}
         </GlassButton>
       </form>
       <div className="mt-8">
         <ClueLog state={state} clues={state.clues} />
       </div>
+      <TourStage game="impostor" stage="clues" />
     </div>
   );
 }
 
 function DiscussPhase({ state, onMore, onVote }: { state: PublicImp; onMore: () => void; onVote: () => void }) {
+  const t = useCopy(COPY);
+  const c = useCopy(COMMON);
   return (
     <div className="mx-auto w-full max-w-3xl px-5 pb-[calc(env(safe-area-inset-bottom)+24px)] pt-8">
       <div className="text-center">
         <motion.div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full border border-blush/40 bg-plum/60" animate={{ rotate: [0, -6, 6, 0] }} transition={{ duration: 3, repeat: Infinity }}>
           <MessageCircle className="h-9 w-9 text-blush" />
         </motion.div>
-        <p className="eyebrow mt-6">Round {state.round}</p>
-        <h2 className="mt-2 font-display text-3xl font-semibold sm:text-4xl">Who does not belong?</h2>
-        <p className="mx-auto mt-3 max-w-md text-haze">Debate every clue. Ask questions. When the table is ready, vote, or hear one more round of clues first.</p>
+        <p className="eyebrow mt-6">{c.round(state.round)}</p>
+        <h2 className="mt-2 text-balance font-display text-3xl font-semibold sm:text-4xl">{t.whoNot}</h2>
       </div>
-      <div className="panel mt-8 rounded-3xl p-4 sm:p-6">
-        {state.clues.length ? <ClueLog state={state} clues={state.clues} /> : <p className="text-center text-sm text-dusk">No clues were noted. Trust your ears.</p>}
+      <div data-tour="log" className="panel mt-8 rounded-3xl p-4 sm:p-6">
+        {state.clues.length ? <ClueLog state={state} clues={state.clues} /> : <p className="text-center text-sm text-dusk">{t.noClues}</p>}
       </div>
       <div className="mt-6 flex flex-col gap-3 sm:flex-row">
         <GlassButton variant="secondary" size="lg" className="flex-1" icon={<Repeat className="h-4 w-4" />} onClick={onMore}>
-          Another round of clues
+          {t.another}
         </GlassButton>
-        <GlassButton variant="primary" size="lg" className="flex-1" icon={<Vote className="h-4 w-4" />} sound="reveal" onClick={onVote}>
-          Start the vote
+        <GlassButton data-tour="vote" variant="primary" size="lg" className="flex-1" icon={<Vote className="h-4 w-4" />} sound="reveal" onClick={onVote}>
+          {t.startVote}
         </GlassButton>
       </div>
       {state.eliminated.length > 0 && (
-        <p className="mt-6 text-center text-sm text-dusk">Out of the game: {state.eliminated.map((e) => nameOf(state, e.id)).join(", ")}</p>
+        <p className="mt-6 text-center text-sm text-dusk">{t.out(state.eliminated.map((e) => nameOf(state, e.id)).join(", "))}</p>
       )}
+      <TourStage game="impostor" stage="discuss" />
     </div>
   );
 }
@@ -286,14 +467,15 @@ function SuspectGrid({ state, exclude, selected, onSelect }: { state: PublicImp;
 function SecretVote({ state, index, onVote }: { state: PublicImp; index: number; onVote: (voterId: string, targetId: string) => void }) {
   const voters = aliveOrder(state);
   const voter = voters[index];
+  const t = useCopy(COPY);
   const [open, setOpen] = useState(false);
   const [choice, setChoice] = useState<string | null>(null);
   if (!open) {
     return (
       <PassScreen
         name={nameOf(state, voter)}
-        eyebrow={`Secret ballot ${index + 1} of ${voters.length}`}
-        holdLabel="Hold to vote"
+        eyebrow={t.ballotN(index + 1, voters.length)}
+        holdLabel={t.holdVote}
         onReveal={() => setOpen(true)}
       />
     );
@@ -301,9 +483,8 @@ function SecretVote({ state, index, onVote }: { state: PublicImp; index: number;
   return (
     <div className="mx-auto w-full max-w-2xl px-5 pb-[calc(env(safe-area-inset-bottom)+24px)] pt-8">
       <div className="text-center">
-        <p className="eyebrow">Secret ballot</p>
-        <h2 className="mt-2 font-display text-3xl font-semibold">{nameOf(state, voter)}, who is the Impostor?</h2>
-        <p className="mx-auto mt-2 max-w-md text-sm text-haze">Your vote stays hidden until every ballot is in.</p>
+        <p className="eyebrow">{t.ballot}</p>
+        <h2 className="mt-2 text-balance font-display text-3xl font-semibold">{t.whoImp(nameOf(state, voter))}</h2>
       </div>
       <div className="mt-8">
         <SuspectGrid state={state} exclude={voter} selected={choice} onSelect={setChoice} />
@@ -317,13 +498,14 @@ function SecretVote({ state, index, onVote }: { state: PublicImp; index: number;
         sound="score"
         onClick={() => choice && onVote(voter, choice)}
       >
-        Cast my vote
+        {t.cast}
       </GlassButton>
     </div>
   );
 }
 
 function OpenVote({ state, onPick }: { state: PublicImp; onPick: (id: string | null) => void }) {
+  const t = useCopy(COPY);
   const [choice, setChoice] = useState<string | null>(null);
   return (
     <div className="mx-auto w-full max-w-2xl px-5 pb-[calc(env(safe-area-inset-bottom)+24px)] pt-8">
@@ -331,19 +513,19 @@ function OpenVote({ state, onPick }: { state: PublicImp; onPick: (id: string | n
         <motion.div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full border border-gold/40 bg-plum/60" animate={{ y: [0, -6, 0] }} transition={{ duration: 1.6, repeat: Infinity }}>
           <Hand className="h-9 w-9 text-gold" />
         </motion.div>
-        <p className="eyebrow mt-6">Open vote</p>
-        <h2 className="mt-2 font-display text-3xl font-semibold">Point on three</h2>
-        <p className="mx-auto mt-2 max-w-md text-sm text-haze">Count down together and point at your suspect. Tap the player with the most fingers pointing at them.</p>
+        <p className="eyebrow mt-6">{t.openVote}</p>
+        <h2 className="mt-2 text-balance font-display text-3xl font-semibold">{t.pointThree}</h2>
+        <p className="mx-auto mt-2 max-w-md text-sm text-haze">{t.pointNote}</p>
       </div>
       <div className="mt-8">
         <SuspectGrid state={state} selected={choice} onSelect={setChoice} />
       </div>
       <div className="mt-6 flex flex-col gap-3 sm:flex-row">
         <GlassButton variant="ghost" size="lg" className="flex-1" onClick={() => onPick(null)}>
-          It was a tie
+          {t.tie}
         </GlassButton>
         <GlassButton variant="primary" size="lg" className="flex-1" disabled={!choice} icon={<Gavel className="h-4 w-4" />} onClick={() => choice && onPick(choice)}>
-          Reveal this player
+          {t.revealPlayer}
         </GlassButton>
       </div>
     </div>
@@ -352,6 +534,8 @@ function OpenVote({ state, onPick }: { state: PublicImp; onPick: (id: string | n
 
 function TallyView({ state, tally, onContinue }: { state: PublicImp; tally: Tally; onContinue: () => void }) {
   const later = useLater();
+  const t = useCopy(COPY);
+  const c = useCopy(COMMON);
   const [flipped, setFlipped] = useState(false);
   const entries = Object.entries(tally.counts).sort((a, b) => b[1] - a[1]);
   const max = Math.max(1, ...entries.map((e) => e[1]));
@@ -371,7 +555,7 @@ function TallyView({ state, tally, onContinue }: { state: PublicImp; tally: Tall
 
   return (
     <div className="mx-auto w-full max-w-2xl px-5 pb-[calc(env(safe-area-inset-bottom)+24px)] pt-8 text-center">
-      <p className="eyebrow">The verdict</p>
+      <p className="eyebrow">{t.verdict}</p>
       {entries.length > 1 && (
         <div className="panel mx-auto mt-6 max-w-md space-y-2 rounded-3xl p-4 text-left">
           {entries.map(([id, n], i) => (
@@ -403,7 +587,7 @@ function TallyView({ state, tally, onContinue }: { state: PublicImp; tally: Tall
                 <Avatar name={nameOf(state, tally.eliminatedId)} size="xl" />
                 <p className="mt-4 font-display text-2xl text-ivory">{nameOf(state, tally.eliminatedId)}</p>
                 <motion.p className="mt-2 text-sm text-haze" animate={{ opacity: [0.4, 1, 0.4] }} transition={{ duration: 1.2, repeat: Infinity }}>
-                  is revealed as...
+                  {t.revealedAs}
                 </motion.p>
               </div>
               <div
@@ -414,8 +598,8 @@ function TallyView({ state, tally, onContinue }: { state: PublicImp; tally: Tall
                 {flipped && (
                   <>
                     <MaskEmblem kind={tally.wasImpostor ? "oni" : "lantern"} />
-                    <p className={`mt-4 font-display text-2xl ${tally.wasImpostor ? "text-ember" : "text-gold"}`}>{tally.wasImpostor ? "An Impostor" : "A Civilian"}</p>
-                    <p className="mt-1 text-sm text-haze">{nameOf(state, tally.eliminatedId)} leaves the game</p>
+                    <p className={`mt-4 font-display text-2xl ${tally.wasImpostor ? "text-ember" : "text-gold"}`}>{tally.wasImpostor ? t.anImpostor : t.aCivilian}</p>
+                    <p className="mt-1 px-3 text-sm text-haze">{t.leaves(nameOf(state, tally.eliminatedId))}</p>
                   </>
                 )}
               </div>
@@ -425,14 +609,14 @@ function TallyView({ state, tally, onContinue }: { state: PublicImp; tally: Tall
       ) : (
         <div className="mt-10">
           <MaskEmblem kind="sparkle" className="mx-auto h-16 w-16 text-gold" />
-          <h2 className="mt-4 font-display text-3xl font-semibold">A tied vote</h2>
-          <p className="mx-auto mt-2 max-w-sm text-haze">No one leaves this round. The suspicion lingers.</p>
+          <h2 className="mt-4 font-display text-3xl font-semibold">{t.tied}</h2>
+          <p className="mx-auto mt-2 max-w-sm text-haze">{t.tiedNote}</p>
         </div>
       )}
 
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: !tally.eliminatedId || flipped ? 1 : 0 }} className="mx-auto mt-8 max-w-sm">
         <GlassButton variant="primary" size="lg" className="w-full" disabled={!!tally.eliminatedId && !flipped} iconRight={<ArrowRight className="h-4 w-4" />} onClick={onContinue}>
-          Continue
+          {c.continue}
         </GlassButton>
       </motion.div>
     </div>
@@ -440,13 +624,14 @@ function TallyView({ state, tally, onContinue }: { state: PublicImp; tally: Tall
 }
 
 function LastGuess({ state, impostorId, onGuess }: { state: PublicImp; impostorId: string; onGuess: (text: string) => void }) {
+  const t = useCopy(COPY);
   const [text, setText] = useState("");
   return (
     <div className="mx-auto w-full max-w-xl px-5 pb-[calc(env(safe-area-inset-bottom)+24px)] pt-10 text-center">
       <MaskEmblem kind="oni" className="mx-auto h-24 w-24" />
-      <p className="eyebrow mt-6">One last chance</p>
-      <h2 className="mt-2 font-display text-3xl font-semibold">{nameOf(state, impostorId)}, name the secret word</h2>
-      <p className="mx-auto mt-3 max-w-md text-haze">Caught, but not finished. Guess the civilians&apos; word to steal the win. Category: {state.categoryLabel}.</p>
+      <p className="eyebrow mt-6">{t.lastChance}</p>
+      <h2 className="mt-2 text-balance font-display text-3xl font-semibold">{t.nameWord(nameOf(state, impostorId))}</h2>
+      <p className="mx-auto mt-3 max-w-md text-haze">{t.lastNote(state.categoryLabel)}</p>
       <form
         className="panel mt-8 rounded-3xl p-4 text-left sm:p-6"
         onSubmit={(e) => {
@@ -455,11 +640,11 @@ function LastGuess({ state, impostorId, onGuess }: { state: PublicImp; impostorI
         }}
       >
         <label htmlFor="last-guess" className="font-condensed text-xs font-semibold uppercase tracking-[0.25em] text-lavender">
-          Your guess
+          {t.yourGuess}
         </label>
         <input id="last-guess" value={text} onChange={(e) => setText(e.target.value)} maxLength={32} autoComplete="off" className="field mt-2" />
         <GlassButton type="submit" variant="danger" size="lg" className="mt-4 w-full" disabled={!text.trim()} sound={false}>
-          Lock the guess
+          {t.lockGuess}
         </GlassButton>
       </form>
     </div>
@@ -477,6 +662,10 @@ function ImpResults({
   onLobby: () => void;
   onDashboard: () => void;
 }) {
+  const t = useCopy(COPY);
+  const c = useCopy(COMMON);
+  const lang = useLang();
+  const formatDuration = useDuration();
   if (state.phase.kind !== "over") return null;
   const { winner, reason } = state.phase;
   const impostors = state.impostorIds.map((id) => nameOf(state, id));
@@ -486,51 +675,51 @@ function ImpResults({
       <ResultsHero
         tone={winner === "civilians" ? "gold" : "dark"}
         emblem={<MaskEmblem kind={winner === "civilians" ? "lantern" : "oni"} className="h-20 w-20" />}
-        eyebrow={winner === "civilians" ? "The masks fall" : "The shadows prevail"}
-        title={winner === "civilians" ? "Civilians win" : impostors.length > 1 ? "Impostors win" : "The Impostor wins"}
+        eyebrow={winner === "civilians" ? t.masksFall : t.shadows}
+        title={winner === "civilians" ? t.civWin : impostors.length > 1 ? t.impsWin : t.impWin}
         titleClass={winner === "civilians" ? "text-gold" : "text-ember"}
-        subtitle={reason}
+        subtitle={impReasonText(reason, lang)}
       />
       <div className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Stat icon={<Sparkles className="h-5 w-5" />} label="Rounds" value={state.round} />
-        <Stat icon={<Users className="h-5 w-5" />} label="Players" value={state.players.length} />
-        <Stat icon={<MessageCircle className="h-5 w-5" />} label="Clues" value={state.clues.length} />
-        <Stat icon={<Gavel className="h-5 w-5" />} label="Time" value={formatDuration(duration)} />
+        <Stat icon={<Sparkles className="h-5 w-5" />} label={c.rounds} value={state.round} />
+        <Stat icon={<Users className="h-5 w-5" />} label={c.players} value={state.players.length} />
+        <Stat icon={<MessageCircle className="h-5 w-5" />} label={t.clues} value={state.clues.length} />
+        <Stat icon={<Gavel className="h-5 w-5" />} label={c.time} value={formatDuration(duration)} />
       </div>
-      <ResultsSection title="The secrets">
+      <ResultsSection title={t.secrets}>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="rounded-2xl border border-gold/30 bg-gold/5 p-5 text-center">
             <MaskEmblem kind="lantern" className="mx-auto h-12 w-12" />
-            <p className="mt-2 font-condensed text-xs uppercase tracking-[0.25em] text-haze">Civilian word</p>
+            <p className="mt-2 font-condensed text-xs uppercase tracking-[0.25em] text-haze">{t.civWord}</p>
             <p className="mt-1 font-display text-3xl text-gold">{state.civilianWord}</p>
           </div>
           <div className="rounded-2xl border border-ember/30 bg-ember/5 p-5 text-center">
             <MaskEmblem kind="oni" className="mx-auto h-12 w-12" />
-            <p className="mt-2 font-condensed text-xs uppercase tracking-[0.25em] text-haze">{impostors.length > 1 ? "Impostors" : "Impostor"}</p>
+            <p className="mt-2 font-condensed text-xs uppercase tracking-[0.25em] text-haze">{impostors.length > 1 ? t.impostors : t.impostorOne}</p>
             <p className="mt-1 font-display text-3xl text-ember">{impostors.join(" & ")}</p>
-            <p className="mt-1 text-sm text-haze">{state.impostorWord ? `Their word was ${state.impostorWord}` : "Played without a word"}</p>
+            <p className="mt-1 text-sm text-haze">{state.impostorWord ? t.theirWord(state.impostorWord) : t.noWord}</p>
           </div>
         </div>
       </ResultsSection>
       {state.eliminated.length > 0 && (
-        <ResultsSection title="Eliminations">
+        <ResultsSection title={t.eliminations}>
           <ol className="space-y-2">
             {state.eliminated.map((e, i) => (
               <li key={i} className="flex items-center gap-3 rounded-xl border border-lavender/10 bg-ink/40 px-4 py-2.5">
-                <span className="font-condensed text-xs uppercase tracking-[0.2em] text-dusk">Round {e.round}</span>
+                <span className="font-condensed text-xs uppercase tracking-[0.2em] text-dusk">{c.round(e.round)}</span>
                 <span className="flex-1 text-ivory">{nameOf(state, e.id)}</span>
-                <span className={e.wasImpostor ? "text-ember" : "text-gold"}>{e.wasImpostor ? "Impostor" : "Civilian"}</span>
+                <span className={e.wasImpostor ? "text-ember" : "text-gold"}>{e.wasImpostor ? t.impostorOne : t.civilian}</span>
               </li>
             ))}
           </ol>
         </ResultsSection>
       )}
       {state.clues.length > 0 && (
-        <ResultsSection title="Every clue">
+        <ResultsSection title={t.everyClue}>
           <ClueLog state={state} clues={state.clues} />
         </ResultsSection>
       )}
-      <ResultsActions onRematch={onRematch} onLobby={onLobby} onDashboard={onDashboard} rematchLabel="New secrets, same table" />
+      <ResultsActions onRematch={onRematch} onLobby={onLobby} onDashboard={onDashboard} rematchLabel={t.rematch} />
     </div>
   );
 }
@@ -538,6 +727,7 @@ function ImpResults({
 /* ------------------------------------------------------------------ */
 
 export function ImpostorApp() {
+  const t = useCopy(COPY);
   const gate = useGate();
   const later = useLater();
   const [stored, setLobby] = usePersistentState<ImpLobby>("imp:lobby", DEFAULT_LOBBY);
@@ -549,12 +739,16 @@ export function ImpostorApp() {
     sanitize: sanitizeImpostor,
   });
   const [dealing, setDealing] = useState(false);
+  const lang = useLang();
 
   const launch = (names: { id: string; name: string }[], settings: ImpSettings) => {
     setDealing(true);
     playSound("whoosh");
     later(() => {
-      start(createImpostor({ players: finalizeNames(names), settings, rng: cryptoRng(), now: Date.now() }));
+      const rng = cryptoRng();
+      const lang = getLang();
+      const deal = dealFor(lang, settings.category, rng);
+      start(createImpostor({ players: finalizeNames(names, COMMON[lang].player), settings, deal, rng, now: Date.now() }));
       setDealing(false);
     }, 1300);
   };
@@ -570,13 +764,16 @@ export function ImpostorApp() {
       durationSec: Math.round(((state.endedAt ?? state.startedAt) - state.startedAt) / 1000),
       winnerLabel: winner === "civilians" ? "Civilians" : "Impostors",
       winnerTeam: null,
+      winnerKey: winner,
+      outcome: { code: "imp", reason },
       players: state.players.map((p) => p.name),
       winners: winner === "civilians" ? state.players.map((p) => p.name).filter((n) => !impostors.includes(n)) : impostors,
-      summary: reason,
+      summary: impReasonText(reason, "en"),
     });
   }, [state]);
 
   const maxImp = maxImpostors(lobby.names.length);
+  const categoryNames = CATEGORY_LABELS[lang];
   const set = (patch: Partial<ImpSettings>) => setLobby({ ...lobby, settings: { ...lobby.settings, ...patch } });
 
   let screen: React.ReactNode;
@@ -589,76 +786,72 @@ export function ImpostorApp() {
     screen = (
       <LobbyFrame
         gameId="impostor"
-        playersHint="3 to 12 players"
-        footnote="Names appear on the pass screens so everyone knows whose turn it is."
+        playersHint={t.hint}
         error={null}
-        ready={`${lobby.names.length} players ready. ${Math.min(lobby.settings.impostors, maxImp) > 1 ? "Two impostors" : "One impostor"} hides among you.`}
+        ready={t.ready(lobby.names.length)}
         onStart={() => launch(lobby.names, { ...lobby.settings, impostors: Math.min(lobby.settings.impostors, maxImp) as 1 | 2 })}
         players={<NameList names={lobby.names} onChange={(names) => setLobby({ ...lobby, names })} min={3} max={12} />}
         settings={
           <>
-            <Field label="Impostor mode">
+            <div data-tour="mode">
+              <Field label={t.mode}>
+                <Segmented
+                  label={t.mode}
+                  value={lobby.settings.mode}
+                  onChange={(v) => set({ mode: v })}
+                  options={[
+                    { value: "twin" as const, label: t.twin },
+                    { value: "blind" as const, label: t.blind },
+                  ]}
+                />
+              </Field>
+            </div>
+            <Field label={t.count} hint={maxImp < 2 ? t.twoNeed : undefined}>
               <Segmented
-                label="Impostor mode"
-                value={lobby.settings.mode}
-                onChange={(v) => set({ mode: v })}
-                options={[
-                  { value: "twin" as const, label: "Twin word", hint: "A similar word" },
-                  { value: "blind" as const, label: "Blind", hint: "No word at all" },
-                ]}
-              />
-            </Field>
-            <Field label="Impostors" hint={maxImp < 2 ? "Two need 6 players" : undefined}>
-              <Segmented
-                label="Impostors"
+                label={t.count}
                 size="sm"
                 value={Math.min(lobby.settings.impostors, maxImp) as 1 | 2}
                 onChange={(v) => set({ impostors: v })}
-                options={maxImp >= 2 ? [{ value: 1 as const, label: "One" }, { value: 2 as const, label: "Two" }] : [{ value: 1 as const, label: "One" }]}
+                options={maxImp >= 2 ? [{ value: 1 as const, label: t.one }, { value: 2 as const, label: t.two }] : [{ value: 1 as const, label: t.one }]}
               />
             </Field>
-            <Field label="Category">
-              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Category">
-                {(["random", ...Object.keys(CATEGORY_LABEL)] as (ImpostorCategory | "random")[]).map((c) => {
-                  const active = lobby.settings.category === c;
+            <Field label={t.categoryLabel}>
+              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t.categoryLabel}>
+                {(["random", ...CATEGORIES] as (ImpostorCategory | "random")[]).map((cat) => {
+                  const active = lobby.settings.category === cat;
                   return (
                     <button
-                      key={c}
+                      key={cat}
                       type="button"
                       role="radio"
                       aria-checked={active}
                       onClick={() => {
                         playSound("tap");
-                        set({ category: c });
+                        set({ category: cat });
                       }}
-                      className={`rounded-full border px-3.5 py-1.5 font-condensed text-[0.8rem] font-semibold uppercase tracking-[0.12em] transition-all duration-300 ${
+                      className={`min-h-10 rounded-full border px-3.5 py-1.5 font-condensed text-[0.8rem] font-semibold uppercase tracking-[0.12em] transition-all duration-300 ${
                         active ? "border-blush/60 bg-gradient-to-b from-mystic/60 to-royal/70 text-ivory" : "border-lavender/15 bg-ink/40 text-haze hover:text-ivory"
                       }`}
                     >
-                      {c === "random" ? "Random" : CATEGORY_LABEL[c]}
+                      {cat === "random" ? t.random : categoryNames[cat]}
                     </button>
                   );
                 })}
               </div>
             </Field>
-            <Field label="Voting">
+            <Field label={t.voting}>
               <Segmented
-                label="Voting"
+                label={t.voting}
                 value={lobby.settings.voteMode}
                 onChange={(v) => set({ voteMode: v })}
                 options={[
-                  { value: "secret" as const, label: "Secret ballot", hint: "Pass the phone" },
-                  { value: "open" as const, label: "Open table", hint: "Point on three" },
+                  { value: "secret" as const, label: t.secret },
+                  { value: "open" as const, label: t.open },
                 ]}
               />
             </Field>
             {lobby.settings.mode === "blind" && (
-              <Toggle
-                checked={lobby.settings.lastGuess}
-                onChange={(v) => set({ lastGuess: v })}
-                label="Last chance guess"
-                description="A caught impostor can still win by naming the secret word."
-              />
+              <Toggle checked={lobby.settings.lastGuess} onChange={(v) => set({ lastGuess: v })} label={t.lastGuess} />
             )}
           </>
         }
@@ -745,7 +938,7 @@ export function ImpostorApp() {
           {screen}
         </motion.div>
       </AnimatePresence>
-      <AnimatePresence>{dealing && <DealOverlay label="Choosing the impostor" />}</AnimatePresence>
+      <AnimatePresence>{dealing && <DealOverlay label={t.dealing} />}</AnimatePresence>
     </GameShell>
   );
 }

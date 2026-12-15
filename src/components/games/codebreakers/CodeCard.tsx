@@ -3,13 +3,30 @@
 import { motion } from "motion/react";
 import { Check } from "lucide-react";
 import type { Identity } from "@/lib/games/codebreakers/engine";
+import { defineCopy, useCopy } from "@/lib/i18n";
+
+export const CARD_COPY = defineCopy({
+  en: {
+    identity: { red: "Red agent", blue: "Blue agent", neutral: "Villager", assassin: "Assassin" } as Record<Identity, string>,
+    tapAgain: "Tap again",
+    revealedAs: (word: string, who: string) => `${word}, revealed as ${who}`,
+    selected: (word: string) => `${word}. Selected. Tap again to reveal.`,
+    found: "already found",
+  },
+  id: {
+    identity: { red: "Agen Merah", blue: "Agen Biru", neutral: "Warga", assassin: "Assassin" },
+    tapAgain: "Ketuk lagi",
+    revealedAs: (word: string, who: string) => `${word}, ternyata ${who}`,
+    selected: (word: string) => `${word}. Terpilih. Ketuk lagi untuk membuka.`,
+    found: "sudah ditemukan",
+  },
+});
 
 export const IDENTITY_META: Record<
   Identity,
-  { label: string; emblem: string; face: string; ring: string; text: string; band: string; key: string; dot: string }
+  { emblem: string; face: string; ring: string; text: string; band: string; key: string; dot: string }
 > = {
   red: {
-    label: "Red agent",
     emblem: "nk-kitsune",
     face: "bg-[linear-gradient(160deg,#e15b70_0%,#a32a45_55%,#5e1129_100%)]",
     ring: "border-[#ffc0c8]/70",
@@ -19,7 +36,6 @@ export const IDENTITY_META: Record<
     dot: "bg-red-team",
   },
   blue: {
-    label: "Blue agent",
     emblem: "nk-wave",
     face: "bg-[linear-gradient(160deg,#4f98ea_0%,#245fae_55%,#0f2a57_100%)]",
     ring: "border-[#cfe6ff]/70",
@@ -29,7 +45,6 @@ export const IDENTITY_META: Record<
     dot: "bg-blue-team",
   },
   neutral: {
-    label: "Villager",
     emblem: "nk-lantern",
     face: "bg-[linear-gradient(160deg,#f6ecd8_0%,#dccaa6_60%,#b49d74_100%)]",
     ring: "border-[#fff6e2]/80",
@@ -39,7 +54,6 @@ export const IDENTITY_META: Record<
     dot: "bg-parchment",
   },
   assassin: {
-    label: "Assassin",
     emblem: "nk-oni",
     face: "bg-[linear-gradient(160deg,#3a1020_0%,#16060d_60%,#050206_100%)]",
     ring: "border-ember/80",
@@ -144,6 +158,7 @@ export function CodeCard({
   onPress?: (index: number) => void;
   dealDelay?: number;
 }) {
+  const t = useCopy(CARD_COPY);
   const showFace = revealed && identity !== null;
   const myFlash = flash && flash.index === index ? flash.kind : null;
   return (
@@ -152,7 +167,7 @@ export function CodeCard({
       onClick={() => onPress?.(index)}
       disabled={disabled || revealed}
       aria-pressed={selected}
-      aria-label={revealed && identity ? `${word}, revealed as ${IDENTITY_META[identity].label}` : selected ? `${word}. Selected. Tap again to reveal.` : word}
+      aria-label={revealed && identity ? t.revealedAs(word, t.identity[identity]) : selected ? t.selected(word) : word}
       className={`perspective group relative block h-full w-full rounded-[10px] outline-none focus-visible:ring-2 focus-visible:ring-blush sm:rounded-xl ${
         myFlash === "bad" ? "anim-shake" : ""
       } ${revealed ? "cursor-default" : disabled ? "cursor-not-allowed" : "cursor-pointer"}`}
@@ -178,7 +193,7 @@ export function CodeCard({
           initial={{ opacity: 0, y: 4 }}
           animate={{ opacity: 1, y: 0 }}
         >
-          Tap to reveal
+          {t.tapAgain}
         </motion.span>
       )}
 
@@ -207,13 +222,14 @@ export function CodeCard({
 /** Spymaster key card: colored by identity, never flipped. */
 export function KeyCard({ word, identity, revealed, dealDelay = 0 }: { word: string; identity: Identity; revealed: boolean; dealDelay?: number }) {
   const m = IDENTITY_META[identity];
+  const t = useCopy(CARD_COPY);
   return (
     <motion.div
       className={`relative h-full w-full overflow-hidden rounded-[10px] border-2 sm:rounded-xl ${m.key} ${revealed ? "opacity-35" : ""}`}
       initial={{ opacity: 0, scale: 0.85 }}
       animate={{ opacity: revealed ? 0.35 : 1, scale: 1 }}
       transition={{ delay: dealDelay, duration: 0.35 }}
-      aria-label={`${word}: ${m.label}${revealed ? ", already found" : ""}`}
+      aria-label={`${word}: ${t.identity[identity]}${revealed ? `, ${t.found}` : ""}`}
       role="img"
     >
       <div aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,.16),transparent_45%)]" />

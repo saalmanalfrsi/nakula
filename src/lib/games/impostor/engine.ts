@@ -55,13 +55,17 @@ export type ImpPhase =
   | { kind: "openVote" }
   | { kind: "tally"; tally: Tally }
   | { kind: "lastGuess"; impostorId: string }
-  | { kind: "over"; winner: ImpWinner; reason: string };
+  | { kind: "over"; winner: ImpWinner; reason: ImpReason };
+
+/** Why the game ended: all impostors caught, impostors match civilians, or the last guess. */
+export type ImpReason = "unmasked" | "outnumbered" | "guessed" | "missed";
 
 export interface ImpState {
   version: 1;
   id: string;
   players: ImpPlayer[];
   settings: ImpSettings;
+  category?: ImpostorCategory;
   categoryLabel: string;
   /** SECRET */
   impostorIds: string[];
@@ -85,14 +89,19 @@ export function maxImpostors(playerCount: number): 1 | 2 {
   return playerCount >= 6 ? 2 : 1;
 }
 
-export function createImpostor(input: { players: ImpPlayer[]; settings: ImpSettings; rng: Rng; now: number }): ImpState {
+export interface ImpostorDeal {
+  category: ImpostorCategory;
+  categoryLabel: string;
+  pair: [string, string];
+}
+
+export function createImpostor(input: { players: ImpPlayer[]; settings: ImpSettings; rng: Rng; now: number; deal?: ImpostorDeal }): ImpState {
   const { players, rng, now } = input;
   const settings = { ...input.settings, impostors: Math.min(input.settings.impostors, maxImpostors(players.length)) as 1 | 2 };
   const category: ImpostorCategory =
-    settings.category === "random"
-      ? pick(Object.keys(WORD_PAIRS) as ImpostorCategory[], rng)
-      : settings.category;
-  const pair = pick(WORD_PAIRS[category], rng);
+    input.deal?.category ?? (settings.category === "random" ? pick(Object.keys(WORD_PAIRS) as ImpostorCategory[], rng) : settings.category);
+  const pair = input.deal?.pair ?? pick(WORD_PAIRS[category], rng);
+  const categoryLabel = input.deal?.categoryLabel ?? CATEGORY_LABEL[category];
   const flip = rng() < 0.5;
   const civilianWord = flip ? pair[1] : pair[0];
   const twinWord = flip ? pair[0] : pair[1];
@@ -103,7 +112,8 @@ export function createImpostor(input: { players: ImpPlayer[]; settings: ImpSetti
     id: uid(rng, 12),
     players,
     settings,
-    categoryLabel: CATEGORY_LABEL[category],
+    category,
+    categoryLabel,
     impostorIds,
     civilianWord,
     impostorWord: settings.mode === "twin" ? twinWord : null,
@@ -172,7 +182,7 @@ export type ImpAction =
   | { type: "resolveTally"; now: number }
   | { type: "lastGuess"; correct: boolean; now: number };
 
-function over(state: ImpState, winner: ImpWinner, reason: string, now: number): ImpState {
+function over(state: ImpState, winner: ImpWinner, reason: ImpReason, now: number): ImpState {
   return { ...state, phase: { kind: "over", winner, reason }, endedAt: now };
 }
 
@@ -254,18 +264,18 @@ export function impReducer(state: ImpState, action: ImpAction): ImpState {
         if (next.settings.mode === "blind" && next.settings.lastGuess && tally.eliminatedId) {
           return { ...next, phase: { kind: "lastGuess", impostorId: tally.eliminatedId } };
         }
-        return over(next, "civilians", "Every impostor was unmasked.", action.now);
+        return over(next, "civilians", "unmasked", action.now);
       }
       if (imps >= civilians) {
-        return over(next, "impostors", "The impostors now match the civilians in number.", action.now);
+        return over(next, "impostors", "outnumbered", action.now);
       }
       return { ...next, round: next.round + 1, phase: { kind: "clues", index: 0 } };
     }
     case "lastGuess": {
       if (state.phase.kind !== "lastGuess") return state;
       return action.correct
-        ? over(state, "impostors", "Caught, but the impostor guessed the secret word.", action.now)
-        : over(state, "civilians", "The impostor was caught and missed the secret word.", action.now);
+        ? over(state, "impostors", "guessed", action.now)
+        : over(state, "civilians", "missed", action.now);
     }
     default:
       return state;

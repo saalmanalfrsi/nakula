@@ -4,12 +4,17 @@ import { motion } from "motion/react";
 import { LayoutGrid, RotateCcw, Settings2 } from "lucide-react";
 import { Celebration } from "@/components/game/Celebration";
 import { GlassButton } from "@/components/ui/GlassButton";
+import { useCopy } from "@/lib/i18n";
+import { COMMON, TIME } from "@/lib/strings";
 
-export function formatDuration(sec: number): string {
-  const m = Math.floor(sec / 60);
-  const s = sec % 60;
-  if (m === 0) return `${s}s`;
-  return `${m}m ${String(s).padStart(2, "0")}s`;
+export function formatDuration(sec: number, fmt: (m: number, s: number) => string = TIME.en.duration): string {
+  return fmt(Math.floor(sec / 60), sec % 60);
+}
+
+/** Duration formatter in the reader's language. */
+export function useDuration(): (sec: number) => string {
+  const t = useCopy(TIME);
+  return (sec) => formatDuration(sec, t.duration);
 }
 
 export function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; value: React.ReactNode }) {
@@ -56,7 +61,7 @@ export function ResultsHero({
           {eyebrow}
         </motion.p>
         <motion.h2
-          className={`text-glow mt-3 font-display text-5xl font-semibold sm:text-7xl ${titleClass}`}
+          className={`text-glow mt-3 text-balance font-display text-[2.6rem] font-semibold leading-[1.05] sm:text-7xl ${titleClass}`}
           initial={{ opacity: 0, y: 30, letterSpacing: "0.3em" }}
           animate={{ opacity: 1, y: 0, letterSpacing: "0.02em" }}
           transition={{ delay: 0.6, duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
@@ -75,23 +80,24 @@ export function ResultsActions({
   onRematch,
   onLobby,
   onDashboard,
-  rematchLabel = "Play again",
+  rematchLabel,
 }: {
   onRematch: () => void;
   onLobby: () => void;
   onDashboard: () => void;
   rematchLabel?: string;
 }) {
+  const t = useCopy(COMMON);
   return (
     <div className="mt-12 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
       <GlassButton variant="primary" size="lg" icon={<RotateCcw className="h-4 w-4" />} onClick={onRematch} sound="reveal">
-        {rematchLabel}
+        {rematchLabel ?? t.playAgain}
       </GlassButton>
       <GlassButton variant="secondary" size="lg" icon={<Settings2 className="h-4 w-4" />} onClick={onLobby}>
-        Back to lobby
+        {t.toLobby}
       </GlassButton>
       <GlassButton variant="ghost" size="lg" icon={<LayoutGrid className="h-4 w-4" />} onClick={onDashboard}>
-        All games
+        {t.allGames}
       </GlassButton>
     </div>
   );

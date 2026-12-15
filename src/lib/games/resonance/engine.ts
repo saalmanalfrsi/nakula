@@ -60,6 +60,9 @@ export interface ResState {
   currentTeam: Team;
   seerCursor: Record<Team, number>;
   turn: number;
+  /** Cards for this game, in the language it was started in. Older saves fall back to SPECTRA. */
+  spectra?: Spectrum[];
+  /** Order of play as indexes into the cards. */
   deck: number[];
   deckPos: number;
   spectrum: Spectrum;
@@ -89,10 +92,15 @@ export function newTarget(rng: Rng): number {
   return Math.round((4 + rng() * 92) * 10) / 10;
 }
 
-export function createResonance(input: { players: ResPlayer[]; settings: ResSettings; rng: Rng; now: number }): ResState {
+export function cardsOf(state: Pick<ResState, "spectra">): Spectrum[] {
+  return state.spectra?.length ? state.spectra : SPECTRA;
+}
+
+export function createResonance(input: { players: ResPlayer[]; settings: ResSettings; rng: Rng; now: number; spectra?: Spectrum[] }): ResState {
   const { players, settings, rng, now } = input;
+  const cards = input.spectra?.length ? input.spectra : SPECTRA;
   const deck = shuffle(
-    SPECTRA.map((_, i) => i),
+    cards.map((_, i) => i),
     rng,
   );
   const startingTeam: Team = rng() < 0.5 ? "red" : "blue";
@@ -106,9 +114,10 @@ export function createResonance(input: { players: ResPlayer[]; settings: ResSett
     currentTeam: startingTeam,
     seerCursor: { red: 0, blue: 0 },
     turn: 1,
+    spectra: input.spectra?.length ? cards : undefined,
     deck,
     deckPos: 0,
-    spectrum: SPECTRA[deck[0]],
+    spectrum: cards[deck[0]],
     target: newTarget(rng),
     clue: null,
     dial: 50,
@@ -136,7 +145,7 @@ function drawSpectrum(state: ResState, rng: Rng): Pick<ResState, "deck" | "deckP
     deck = shuffle(deck, rng);
     deckPos = 0;
   }
-  return { deck, deckPos, spectrum: SPECTRA[deck[deckPos]], target: newTarget(rng) };
+  return { deck, deckPos, spectrum: cardsOf(state)[deck[deckPos]], target: newTarget(rng) };
 }
 
 export type ResAction =

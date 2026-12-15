@@ -1,13 +1,49 @@
+"use client";
+
 import Link from "next/link";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { Fireflies } from "@/components/art/Atmosphere";
-import { GAMES } from "@/lib/games/registry";
+import { useGames } from "@/lib/games/useGames";
+import { defineCopy, useCopy } from "@/lib/i18n";
 
 export const REPO_URL = "https://github.com/saalmanalfrsi/nakula";
 
+const COPY = defineCopy({
+  en: {
+    about: "Party games for friends who share one phone.",
+    play: "Play",
+    dashboard: "Dashboard",
+    explore: "Explore",
+    library: "Game library",
+    leaderboard: "Leaderboard",
+    aboutLink: "About",
+    project: "Project",
+    source: "Source code",
+    privacy: "Privacy",
+    rights: "© 2026 NAKULA. Original artwork.",
+    motto: "One phone. Many friends.",
+  },
+  id: {
+    about: "Game pesta untuk teman yang berbagi satu HP.",
+    play: "Main",
+    dashboard: "Dasbor",
+    explore: "Jelajahi",
+    library: "Daftar game",
+    leaderboard: "Peringkat",
+    aboutLink: "Tentang",
+    project: "Proyek",
+    source: "Kode sumber",
+    privacy: "Privasi",
+    rights: "© 2026 NAKULA. Karya orisinal.",
+    motto: "Satu HP. Banyak teman.",
+  },
+});
+
 export function SiteFooter() {
+  const t = useCopy(COPY);
+  const games = useGames();
   return (
-    <footer className="relative overflow-hidden bg-midnight pt-40">
+    <footer className="relative overflow-hidden bg-midnight pb-28 pt-40 md:pb-0">
       {/* Layered ridge silhouettes */}
       <svg aria-hidden viewBox="0 0 1600 260" preserveAspectRatio="none" className="absolute inset-x-0 top-0 h-44 w-full">
         <defs>
@@ -27,36 +63,31 @@ export function SiteFooter() {
       <Fireflies count={10} seed={44} className="top-10 h-56" />
 
       <div className="relative mx-auto max-w-7xl px-6 pb-10 sm:px-10">
-        <div className="grid gap-12 border-b border-lavender/10 pb-12 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
-          <div>
+        <div className="grid grid-cols-2 gap-10 border-b border-lavender/10 pb-12 md:grid-cols-[1.4fr_1fr_1fr_1fr] md:gap-12">
+          <div className="col-span-2 md:col-span-1">
             <Wordmark className="h-7 w-auto text-ivory" />
-            <p className="mt-5 max-w-xs text-sm leading-relaxed text-haze">
-              Fantasy party games for friends who share a phone. No accounts, no downloads, just a table and good company.
-            </p>
+            <p className="mt-5 max-w-xs text-sm leading-relaxed text-haze">{t.about}</p>
           </div>
+          <FooterColumn title={t.play} links={[{ href: "/play", label: t.dashboard }, ...games.map((g) => ({ href: g.href, label: g.title }))]} />
           <FooterColumn
-            title="Play"
-            links={[{ href: "/play", label: "Dashboard" }, ...GAMES.map((g) => ({ href: g.href, label: g.title }))]}
-          />
-          <FooterColumn
-            title="Explore"
+            title={t.explore}
             links={[
-              { href: "/games", label: "Game library" },
-              { href: "/leaderboard", label: "Leaderboard" },
-              { href: "/about", label: "About NAKULA" },
+              { href: "/games", label: t.library },
+              { href: "/leaderboard", label: t.leaderboard },
+              { href: "/about", label: t.aboutLink },
             ]}
           />
           <FooterColumn
-            title="Project"
+            title={t.project}
             links={[
-              { href: REPO_URL, label: "Source code", external: true },
-              { href: "/about#privacy", label: "Privacy" },
+              { href: REPO_URL, label: t.source, external: true },
+              { href: "/about#privacy", label: t.privacy },
             ]}
           />
         </div>
         <div className="flex flex-col items-start justify-between gap-3 pt-8 text-xs text-dusk sm:flex-row sm:items-center">
-          <p>© 2026 NAKULA. All artwork is original.</p>
-          <p className="font-condensed uppercase tracking-[0.3em]">One phone. Many friends.</p>
+          <p>{t.rights}</p>
+          <p className="font-condensed uppercase tracking-[0.3em]">{t.motto}</p>
         </div>
       </div>
     </footer>

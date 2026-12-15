@@ -4,7 +4,9 @@ import { motion } from "motion/react";
 import { Minus, Plus } from "lucide-react";
 import { useId } from "react";
 import { playSound } from "@/lib/sound";
+import { useCopy } from "@/lib/i18n";
 import { haptic } from "@/lib/settings";
+import { COMMON } from "@/lib/strings";
 
 /** Segmented choice with a gliding highlight. */
 export function Segmented<T extends string | number>({
@@ -113,6 +115,7 @@ export function Stepper({
   onChange: (next: number) => void;
   label: string;
 }) {
+  const t = useCopy(COMMON);
   const step = (delta: number) => {
     const next = Math.max(min, Math.min(max, value + delta));
     if (next !== value) {
@@ -127,7 +130,7 @@ export function Stepper({
         type="button"
         onClick={() => step(-1)}
         disabled={value <= min}
-        aria-label={`Fewer ${label.toLowerCase()}`}
+        aria-label={t.fewer(label)}
         className="glass-btn glass-btn--ghost glass-btn--icon"
       >
         <Minus className="h-4 w-4" />
@@ -145,7 +148,7 @@ export function Stepper({
         type="button"
         onClick={() => step(1)}
         disabled={value >= max}
-        aria-label={`More ${label.toLowerCase()}`}
+        aria-label={t.more(label)}
         className="glass-btn glass-btn--ghost glass-btn--icon"
       >
         <Plus className="h-4 w-4" />

@@ -4,6 +4,8 @@ import { motion } from "motion/react";
 import { EyeOff, Smartphone } from "lucide-react";
 import { HoldButton } from "@/components/ui/HoldButton";
 import type { Team } from "@/lib/games/teams";
+import { useCopy } from "@/lib/i18n";
+import { COMMON } from "@/lib/strings";
 
 export const TEAM_TEXT: Record<Team, string> = { red: "text-red-team", blue: "text-blue-team" };
 
@@ -38,7 +40,7 @@ export function PassScreen({
   eyebrow,
   title,
   message,
-  holdLabel = "Hold to reveal",
+  holdLabel,
   onReveal,
   footer,
 }: {
@@ -51,6 +53,7 @@ export function PassScreen({
   onReveal: () => void;
   footer?: React.ReactNode;
 }) {
+  const t = useCopy(COMMON);
   return (
     <div className="flex flex-1 flex-col items-center justify-center px-6 py-10 text-center">
       <motion.div
@@ -76,16 +79,17 @@ export function PassScreen({
       </motion.div>
 
       {eyebrow && <p className={`eyebrow mt-10 ${team ? TEAM_TEXT[team] : ""}`}>{eyebrow}</p>}
-      <h2 className="mt-3 font-display text-3xl font-semibold leading-tight sm:text-4xl">{title ?? `Pass the phone to ${name}`}</h2>
+      <h2 data-tour="pass" className="mt-3 text-balance font-display text-3xl font-semibold leading-tight sm:text-4xl">
+        {title ?? t.passTo(name)}
+      </h2>
       <p className="mx-auto mt-4 flex max-w-sm items-start justify-center gap-2 text-haze">
         <EyeOff className="mt-1 h-4 w-4 shrink-0 text-blush" aria-hidden />
-        <span>{message ?? "Everyone else, look away. Only this player should see the next screen."}</span>
+        <span>{message ?? t.lookAway}</span>
       </p>
-      <div className="mt-10 flex w-full justify-center">
-        <HoldButton onComplete={onReveal} label={holdLabel} variant={team === "red" ? "red" : team === "blue" ? "blue" : "primary"} />
+      <div data-tour="hold" className="mt-10 flex w-full max-w-sm justify-center">
+        <HoldButton onComplete={onReveal} label={holdLabel ?? t.holdToReveal} variant={team === "red" ? "red" : team === "blue" ? "blue" : "primary"} />
       </div>
-      <p className="mt-4 text-xs text-dusk">Press and hold so a quick tap never reveals a secret by accident.</p>
-      {footer && <div className="mt-8">{footer}</div>}
+      {footer && <div className="mt-8 w-full max-w-md">{footer}</div>}
     </div>
   );
 }

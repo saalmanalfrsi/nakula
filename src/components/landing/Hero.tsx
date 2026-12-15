@@ -6,12 +6,19 @@ import { Wordmark } from "@/components/brand/Wordmark";
 import { HeroScene } from "@/components/art/HeroScene";
 import { Sparkle } from "@/components/art/Atmosphere";
 import { GlassButton } from "@/components/ui/GlassButton";
+import { defineCopy, useCopy } from "@/lib/i18n";
 import { useIntroDone } from "@/lib/intro";
 
-const SUBTITLE = "A FANTASY PARTY GAME PLATFORM";
+const COPY = defineCopy({
+  en: { subtitle: "A fantasy party game platform", play: "Play now", discover: "Discover the games", scroll: "Scroll to the next section" },
+  id: { subtitle: "Platform party game fantasi", play: "Main sekarang", discover: "Lihat gamenya", scroll: "Gulir ke bagian berikutnya" },
+});
 
 export function Hero() {
+  const t = useCopy(COPY);
   const ready = useIntroDone();
+  const words = t.subtitle.toUpperCase().split(" ");
+  const starts = words.map((_, w) => words.slice(0, w).join("").length);
   const show = (target: TargetAndTransition) => (ready ? target : undefined);
   return (
     <section aria-label="NAKULA" className="relative h-[100svh] min-h-[620px] overflow-hidden bg-[#21113c]">
@@ -22,7 +29,7 @@ export function Hero() {
       <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[58%] bg-gradient-to-t from-midnight via-midnight/70 to-transparent md:h-48 md:via-midnight/40" />
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-[#1a0d33]/70 to-transparent" />
 
-      <div className="relative z-10 mx-auto flex h-full max-w-[1500px] flex-col justify-end px-6 pb-[max(5.5rem,env(safe-area-inset-bottom))] sm:px-10 md:justify-center md:pb-0 lg:px-14">
+      <div className="relative z-10 mx-auto flex h-full max-w-[1500px] flex-col justify-end px-6 pb-[calc(max(env(safe-area-inset-bottom),0.75rem)+6.5rem)] sm:px-10 md:justify-center md:pb-0 lg:px-14">
         <div className="text-center md:ml-auto md:w-[50%] md:pt-6 lg:w-[46%]">
           <motion.h1
             className="relative mx-auto w-[82vw] max-w-[620px] text-ivory drop-shadow-[0_6px_30px_rgba(40,10,70,.55)] md:w-full"
@@ -33,24 +40,26 @@ export function Hero() {
             <Wordmark className="h-auto w-full" title="NAKULA" />
           </motion.h1>
 
-          <motion.p
-            aria-label="A fantasy party game platform"
-            className="mt-5 flex flex-wrap justify-center font-display text-[0.68rem] font-medium tracking-[0.42em] text-ivory/90 sm:text-sm md:mt-7 md:tracking-[0.5em]"
-            initial="hidden"
-            animate={ready ? "show" : "hidden"}
-            transition={{ staggerChildren: 0.03, delayChildren: 0.9 }}
+          {/* Letters animate one by one, but each word stays whole so lines never break mid word. */}
+          <p
+            aria-label={t.subtitle}
+            className="mx-auto mt-5 flex max-w-[22rem] flex-wrap justify-center gap-x-[0.9em] gap-y-1 font-display text-[0.68rem] font-medium tracking-[0.38em] text-ivory/90 sm:max-w-none sm:text-sm md:mt-7 md:tracking-[0.5em]"
           >
-            {SUBTITLE.split("").map((ch, i) => (
-              <motion.span
-                key={i}
-                aria-hidden
-                variants={{ hidden: { opacity: 0, y: 6 }, show: { opacity: 1, y: 0 } }}
-                className={ch === " " ? "w-[0.5em]" : ""}
-              >
-                {ch === " " ? " " : ch}
-              </motion.span>
+            {words.map((word, w) => (
+              <span key={`${word}-${w}`} aria-hidden className="inline-flex whitespace-nowrap">
+                {word.split("").map((ch, i) => (
+                  <motion.span
+                    key={i}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={ready ? { opacity: 1, y: 0 } : { opacity: 0, y: 6 }}
+                    transition={{ delay: 0.9 + (starts[w] + i) * 0.03, duration: 0.4 }}
+                  >
+                    {ch}
+                  </motion.span>
+                ))}
+              </span>
             ))}
-          </motion.p>
+          </p>
 
           <motion.div
             className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row md:mt-12"
@@ -67,7 +76,7 @@ export function Hero() {
               iconRight={<ArrowRight className="h-5 w-5" />}
               className="min-w-[17rem] shadow-[0_0_50px_-10px_rgba(233,177,210,.7)]"
             >
-              Play Now
+              {t.play}
             </GlassButton>
           </motion.div>
           <motion.a
@@ -77,14 +86,14 @@ export function Hero() {
             animate={show({ opacity: 1 })}
             transition={{ delay: 1.9 }}
           >
-            Discover the games
+            {t.discover}
           </motion.a>
         </div>
       </div>
 
       <motion.a
         href="#featured"
-        aria-label="Scroll to the next section"
+        aria-label={t.scroll}
         className="absolute bottom-8 left-8 z-10 hidden h-12 w-12 items-center justify-center rounded-full border border-ivory/25 text-ivory/80 backdrop-blur-sm transition-colors hover:border-ivory/60 hover:text-ivory md:flex"
         initial={{ opacity: 0 }}
         animate={show({ opacity: 1, y: [0, 6, 0] })}

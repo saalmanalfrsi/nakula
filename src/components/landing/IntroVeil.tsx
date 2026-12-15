@@ -3,11 +3,15 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect } from "react";
 import { WORDMARK_PATH, WORDMARK_VIEWBOX } from "@/components/brand/paths";
+import { defineCopy, useCopy } from "@/lib/i18n";
 import { finishIntro, useIntroDone } from "@/lib/intro";
+
+const COPY = defineCopy({ en: { line: "ENTERING THE VALLEY" }, id: { line: "MEMASUKI LEMBAH" } });
 
 /** Opening ink stroke reveal of the wordmark, shown once per session. */
 export function IntroVeil() {
   const done = useIntroDone();
+  const t = useCopy(COPY);
 
   useEffect(() => {
     if (done) return;
@@ -51,7 +55,7 @@ export function IntroVeil() {
             animate={{ opacity: 1 }}
             transition={{ delay: 1.6 }}
           >
-            ENTERING THE VALLEY
+            {t.line}
           </motion.p>
         </motion.div>
       )}

@@ -3,8 +3,8 @@
 import { motion, type Variants } from "motion/react";
 
 const variants: Variants = {
-  hidden: { opacity: 0, y: 28, filter: "blur(6px)" },
-  show: { opacity: 1, y: 0, filter: "blur(0px)" },
+  hidden: { opacity: 0, y: 28 },
+  show: { opacity: 1, y: 0 },
 };
 
 /** Fades content up when it scrolls into view. */
@@ -58,7 +58,7 @@ export function StaggerText({
       aria-label={text}
     >
       {words.map((w, i) => (
-        <span key={i} className="inline-block overflow-hidden pb-[0.08em] align-bottom" aria-hidden>
+        <span key={`${i}-${w}`} className="inline-block overflow-hidden pb-[0.08em] align-bottom" aria-hidden>
           <motion.span
             className="inline-block"
             variants={{ hidden: { y: "110%" }, show: { y: "0%" } }}

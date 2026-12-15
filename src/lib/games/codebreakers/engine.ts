@@ -117,12 +117,17 @@ export interface CreateGameInput {
   settings: CbSettings;
   rng: Rng;
   now: number;
+  /** Board words chosen by the caller, for example fresh words in the player's language. */
+  words?: string[];
 }
 
-export function createGame({ players, settings, rng, now }: CreateGameInput): CbState {
+export function createGame({ players, settings, rng, now, words: chosen }: CreateGameInput): CbState {
   const startingTeam: Team =
     settings.startingTeam === "random" ? (rng() < 0.5 ? "red" : "blue") : settings.startingTeam;
-  const words = sample(WORD_DECKS[settings.difficulty], settings.boardSize, rng);
+  const words =
+    chosen && chosen.length === settings.boardSize && new Set(chosen).size === chosen.length
+      ? chosen.map((w) => w.toUpperCase())
+      : sample(WORD_DECKS[settings.difficulty], settings.boardSize, rng);
   const key = buildKey(settings.boardSize, startingTeam, rng);
   return {
     version: 1,
@@ -174,20 +179,24 @@ export function guessesLeft(state: CbState): number {
 
 export const MAX_CLUE_LENGTH = 24;
 
-/** Returns an error message when the clue breaks the rules, otherwise null. */
-export function validateClue(state: Pick<CbState, "words" | "revealed">, raw: string): string | null {
+export type ClueError =
+  | { code: "empty" | "spaces" | "long" | "chars" }
+  | { code: "onBoard" | "close"; word: string };
+
+/** Returns why a clue breaks the rules, or null when it is fine. */
+export function validateClue(state: Pick<CbState, "words" | "revealed">, raw: string): ClueError | null {
   const word = raw.trim();
-  if (!word) return "Write a clue first.";
-  if (/\s/.test(word)) return "A clue must be a single word.";
-  if (word.length > MAX_CLUE_LENGTH) return "That clue is too long.";
-  if (!/^[\p{L}\p{N}']+$/u.test(word)) return "Use letters and numbers only.";
+  if (!word) return { code: "empty" };
+  if (/\s/.test(word)) return { code: "spaces" };
+  if (word.length > MAX_CLUE_LENGTH) return { code: "long" };
+  if (!/^[\p{L}\p{N}']+$/u.test(word)) return { code: "chars" };
   const upper = word.toUpperCase();
   for (let i = 0; i < state.words.length; i++) {
     if (state.revealed[i]) continue;
     const boardWord = state.words[i];
-    if (upper === boardWord) return `${boardWord} is on the board. Pick another clue.`;
+    if (upper === boardWord) return { code: "onBoard", word: boardWord };
     if (boardWord.length >= 3 && upper.length >= 3 && (upper.startsWith(boardWord) || boardWord.startsWith(upper))) {
-      return `Your clue is too close to ${boardWord}, which is on the board.`;
+      return { code: "close", word: boardWord };
     }
   }
   return null;

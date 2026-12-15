@@ -2,8 +2,26 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { Delete } from "lucide-react";
+import { defineCopy, useCopy } from "@/lib/i18n";
 import { playSound } from "@/lib/sound";
 import { haptic } from "@/lib/settings";
+
+const COPY = defineCopy({
+  en: {
+    clueSlot: (n: number, clue: string, d: string) => `Clue ${n}, ${clue}: ${d}`,
+    slot: (n: number, d: string) => `Slot ${n}: ${d}`,
+    empty: "empty",
+    digit: (d: number) => `Digit ${d}`,
+    clear: "Clear code",
+  },
+  id: {
+    clueSlot: (n: number, clue: string, d: string) => `Petunjuk ${n}, ${clue}: ${d}`,
+    slot: (n: number, d: string) => `Slot ${n}: ${d}`,
+    empty: "kosong",
+    digit: (d: number) => `Angka ${d}`,
+    clear: "Hapus kode",
+  },
+});
 
 /**
  * Pick a three digit code from 1 to 4 without repeats. Tapping a digit fills
@@ -20,6 +38,7 @@ export function CodePicker({
   clues?: string[];
   tone?: "red" | "blue" | "neutral";
 }) {
+  const t = useCopy(COPY);
   const used = new Set(value.filter((d): d is number => d != null));
   const accent =
     tone === "red" ? "border-red-team/70 bg-red-team/20" : tone === "blue" ? "border-blue-team/70 bg-blue-team/20" : "border-gold/60 bg-gold/15";
@@ -44,14 +63,14 @@ export function CodePicker({
   };
 
   return (
-    <div>
-      <div className="grid grid-cols-3 gap-3">
+    <div data-tour="picker">
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
         {value.map((d, i) => (
           <button
             key={i}
             type="button"
             onClick={() => clear(i)}
-            aria-label={clues ? `Clue ${i + 1}, ${clues[i]}: ${d ?? "empty"}` : `Slot ${i + 1}: ${d ?? "empty"}`}
+            aria-label={clues ? t.clueSlot(i + 1, clues[i], String(d ?? t.empty)) : t.slot(i + 1, String(d ?? t.empty))}
             className={`relative flex flex-col items-center justify-center gap-1 rounded-2xl border-2 px-2 py-3 transition-colors duration-300 ${
               d != null ? accent : "border-dashed border-lavender/25 bg-ink/40"
             }`}
@@ -81,7 +100,7 @@ export function CodePicker({
             disabled={used.has(d) || !value.some((v) => v == null)}
             onClick={() => put(d)}
             className="glass-btn glass-btn--secondary glass-btn--md !h-14 !px-0 font-display !text-2xl"
-            aria-label={`Digit ${d}`}
+            aria-label={t.digit(d)}
           >
             {d}
           </button>
@@ -94,7 +113,7 @@ export function CodePicker({
           }}
           disabled={value.every((v) => v == null)}
           className="glass-btn glass-btn--ghost glass-btn--md !h-14 !px-0"
-          aria-label="Clear code"
+          aria-label={t.clear}
         >
           <Delete className="h-5 w-5" />
         </button>

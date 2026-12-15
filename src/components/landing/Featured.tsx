@@ -6,6 +6,38 @@ import { GameArt } from "@/components/art/GameArt";
 import { Fireflies, Stars } from "@/components/art/Atmosphere";
 import { GlassButton } from "@/components/ui/GlassButton";
 import { Reveal, StaggerText } from "@/components/ui/Reveal";
+import { defineCopy, useCopy } from "@/lib/i18n";
+
+const COPY = defineCopy({
+  en: {
+    eyebrow: "Featured game",
+    tagline: "One word. Many meanings. A single wrong card.",
+    lead: "Two teams, twenty five words. Spymasters give one word clues, teams flip cards. Find your agents first and never touch the Assassin.",
+    facts: [
+      { label: "4 to 12", sub: "players" },
+      { label: "15 min", sub: "per game" },
+      { label: "1 phone", sub: "for everyone" },
+    ],
+    play: "Play Codebreakers",
+    how: "How it works",
+    game: "Game 01",
+  },
+  id: {
+    eyebrow: "Game unggulan",
+    tagline: "Satu kata. Banyak makna. Satu kartu salah.",
+    lead: "Dua tim, dua puluh lima kata. Spymaster memberi petunjuk satu kata, tim membuka kartu. Temukan agenmu lebih dulu dan jangan sentuh Assassin.",
+    facts: [
+      { label: "4 sampai 12", sub: "pemain" },
+      { label: "15 mnt", sub: "per game" },
+      { label: "1 HP", sub: "untuk semua" },
+    ],
+    play: "Main Codebreakers",
+    how: "Cara kerjanya",
+    game: "Game 01",
+  },
+});
+
+const FACT_ICONS = [Users, Clock, Smartphone];
 
 function Corner({ className }: { className: string }) {
   return (
@@ -56,49 +88,45 @@ export function TiltFrame({ children }: { children: React.ReactNode }) {
 }
 
 export function Featured() {
+  const t = useCopy(COPY);
   return (
-    <section id="featured" className="relative overflow-hidden bg-midnight py-28 md:py-40">
+    <section id="featured" className="relative overflow-hidden bg-midnight py-20 sm:py-28 md:py-40">
       <Stars count={50} seed={33} className="opacity-60" />
       <div aria-hidden className="absolute -right-40 top-10 h-[560px] w-[560px] rounded-full bg-mystic/20 blur-[120px]" />
       <div aria-hidden className="absolute -left-40 bottom-0 h-[420px] w-[420px] rounded-full bg-blush/10 blur-[120px]" />
 
-      <div className="relative mx-auto grid max-w-7xl items-center gap-16 px-6 sm:px-10 md:grid-cols-[1.05fr_1fr] lg:gap-24">
+      <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-5 sm:gap-16 sm:px-10 md:grid-cols-[1.05fr_1fr] lg:gap-24">
         <div>
           <Reveal>
-            <p className="eyebrow mb-5">Featured game</p>
+            <p className="eyebrow mb-5">{t.eyebrow}</p>
           </Reveal>
           <StaggerText as="h2" text="Codebreakers" className="title-xl block" />
           <Reveal delay={0.1}>
-            <p className="mt-6 font-display text-xl text-lavender sm:text-2xl">One word. Many meanings. A single wrong card.</p>
+            <p className="mt-6 text-balance font-display text-xl text-lavender sm:text-2xl">{t.tagline}</p>
           </Reveal>
           <Reveal delay={0.2}>
-            <p className="lead mt-6 max-w-xl">
-              Two teams face a grid of twenty five words. Only the Spymasters know which belong to whom. They whisper one word
-              clues, their teams argue, and cards flip one by one. Find your agents before your rivals do, and never touch the
-              Assassin.
-            </p>
+            <p className="lead mt-6 max-w-xl">{t.lead}</p>
           </Reveal>
           <Reveal delay={0.3}>
-            <ul className="mt-10 grid max-w-lg grid-cols-3 gap-4 border-y border-lavender/10 py-6">
-              {[
-                { icon: Users, label: "4 to 12", sub: "players" },
-                { icon: Clock, label: "15 min", sub: "per game" },
-                { icon: Smartphone, label: "1 phone", sub: "for everyone" },
-              ].map(({ icon: Icon, label, sub }) => (
-                <li key={label} className="flex flex-col gap-1">
-                  <Icon className="mb-1 h-4 w-4 text-gold" aria-hidden />
-                  <span className="font-display text-lg text-ivory">{label}</span>
-                  <span className="text-xs uppercase tracking-[0.2em] text-dusk">{sub}</span>
-                </li>
-              ))}
+            <ul className="mt-10 grid max-w-lg grid-cols-3 gap-3 border-y border-lavender/10 py-6 sm:gap-4">
+              {t.facts.map(({ label, sub }, i) => {
+                const Icon = FACT_ICONS[i];
+                return (
+                  <li key={i} className="flex min-w-0 flex-col gap-1">
+                    <Icon className="mb-1 h-4 w-4 text-gold" aria-hidden />
+                    <span className="font-display text-base text-ivory sm:text-lg">{label}</span>
+                    <span className="text-[0.68rem] uppercase tracking-[0.16em] text-dusk sm:text-xs sm:tracking-[0.2em]">{sub}</span>
+                  </li>
+                );
+              })}
             </ul>
           </Reveal>
           <Reveal delay={0.4} className="mt-10 flex flex-wrap gap-3">
             <GlassButton href="/play/codebreakers" gate variant="primary" size="lg" iconRight={<ArrowRight className="h-5 w-5" />}>
-              Play Codebreakers
+              {t.play}
             </GlassButton>
             <GlassButton href="#how" variant="ghost" size="lg">
-              How it works
+              {t.how}
             </GlassButton>
           </Reveal>
         </div>
@@ -116,7 +144,7 @@ export function Featured() {
               <Corner className="-bottom-1 -left-1 -rotate-90" />
               <div className="absolute -top-4 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full border border-gold/50 bg-midnight px-4 py-1.5">
                 <span className="h-1.5 w-1.5 rotate-45 bg-gold" />
-                <span className="font-condensed text-xs font-semibold uppercase tracking-[0.3em] text-gold">Game 01</span>
+                <span className="font-condensed text-xs font-semibold uppercase tracking-[0.3em] text-gold">{t.game}</span>
                 <span className="h-1.5 w-1.5 rotate-45 bg-gold" />
               </div>
             </div>

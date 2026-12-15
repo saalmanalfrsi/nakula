@@ -4,7 +4,9 @@ import { AnimatePresence, motion } from "motion/react";
 import { X } from "lucide-react";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
+import { useCopy } from "@/lib/i18n";
 import { playSound } from "@/lib/sound";
+import { COMMON } from "@/lib/strings";
 
 const subscribeNoop = () => () => {};
 
@@ -33,6 +35,7 @@ export function Modal({
   wide?: boolean;
 }) {
   const mounted = useHydrated();
+  const t = useCopy(COMMON);
   const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -78,7 +81,7 @@ export function Modal({
           exit={{ opacity: 0 }}
         >
           <motion.button
-            aria-label="Close"
+            aria-label={t.close}
             className="absolute inset-0 cursor-default bg-ink/70 backdrop-blur-sm"
             onClick={onClose}
             tabIndex={-1}
@@ -89,7 +92,7 @@ export function Modal({
             aria-modal="true"
             aria-label={title}
             tabIndex={-1}
-            className={`panel scroll-thin relative max-h-[88svh] w-full overflow-y-auto rounded-t-[28px] p-6 outline-none sm:rounded-[28px] sm:p-8 ${
+            className={`panel scroll-thin relative max-h-[88svh] w-full overflow-y-auto overscroll-contain rounded-t-[28px] p-6 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+1rem))] outline-none sm:rounded-[28px] sm:p-8 ${
               wide ? "sm:max-w-3xl" : "sm:max-w-lg"
             }`}
             initial={{ y: 60, opacity: 0, scale: 0.98 }}
@@ -109,7 +112,7 @@ export function Modal({
                   onClose();
                 }}
                 className="glass-btn glass-btn--ghost glass-btn--icon shrink-0"
-                aria-label="Close dialog"
+                aria-label={t.close}
               >
                 <X className="h-4 w-4" />
               </button>

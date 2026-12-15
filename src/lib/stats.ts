@@ -1,7 +1,9 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import type { Lang } from "./copy";
 import type { GameId } from "./games/registry";
+import { outcomeText, winnerText, type Outcome, type WinnerKey } from "./records";
 import { readJSON, writeJSON } from "./storage";
 
 /** One finished game, stored locally on this device. */
@@ -16,8 +18,19 @@ export interface GameRecord {
   players: string[];
   winners: string[];
   summary: string;
+  /** Language neutral winner and outcome; newer records carry these. */
+  winnerKey?: WinnerKey;
+  outcome?: Outcome;
   assassin?: boolean;
   cardsRevealed?: number;
+}
+
+/** Winner and summary in the reader's language, falling back to the stored text. */
+export function describeRecord(record: GameRecord, lang: Lang): { winner: string; summary: string } {
+  return {
+    winner: record.winnerKey ? winnerText(record.winnerKey, lang) : record.winnerLabel,
+    summary: record.outcome ? outcomeText(record.outcome, lang) : record.summary,
+  };
 }
 
 const KEY = "history";

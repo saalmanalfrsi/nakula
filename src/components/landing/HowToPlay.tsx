@@ -4,41 +4,70 @@ import { AnimatePresence, motion } from "motion/react";
 import { Crown, Fingerprint, Trophy } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Petals } from "@/components/art/Atmosphere";
+import { defineCopy, useCopy } from "@/lib/i18n";
 import { playSound } from "@/lib/sound";
 import { SectionHeading } from "./SectionHeading";
 
-const STEPS = [
-  {
-    title: "Gather your circle",
-    body: "Type everyone's names on one phone. NAKULA splits you into two balanced teams and picks a Spymaster for each.",
+const COPY = defineCopy({
+  en: {
+    steps: [
+      { title: "Gather your circle", body: "Type everyone's names. NAKULA builds two teams." },
+      { title: "The secret peek", body: "The Spymaster holds to open the key. Everyone else looks away." },
+      { title: "Pass and guess", body: "The team debates the clue and flips cards." },
+      { title: "Claim the night", body: "Find all your cards first. Never touch the Assassin." },
+    ],
+    lobby: "Lobby",
+    red: "Red",
+    blue: "Blue",
+    start: "Start game",
+    spyOnly: "Red Spymaster only",
+    hold: "Hold to reveal",
+    redTurn: "Red turn",
+    clue: "LANTERN · 2",
+    prevails: "Red Team wins",
+    found: "9 of 9 agents in 6 turns",
+    eyebrow: "How to play",
+    title: "One phone is all you need",
+    stepOf: (n: number, total: number) => `Step ${n} of ${total}`,
   },
-  {
-    title: "The secret peek",
-    body: "Pass the phone to your Spymaster. They press and hold to open the secret key while everyone else looks away.",
+  id: {
+    steps: [
+      { title: "Kumpulkan pemain", body: "Ketik nama semua pemain. NAKULA membagi dua tim." },
+      { title: "Intip rahasia", body: "Spymaster menahan tombol untuk membuka kunci. Yang lain jangan lihat." },
+      { title: "Oper dan tebak", body: "Tim membahas petunjuk lalu membuka kartu." },
+      { title: "Menangkan malam", body: "Temukan semua kartumu lebih dulu. Jangan sentuh Assassin." },
+    ],
+    lobby: "Lobi",
+    red: "Merah",
+    blue: "Biru",
+    start: "Mulai game",
+    spyOnly: "Khusus Spymaster Merah",
+    hold: "Tahan untuk membuka",
+    redTurn: "Giliran Merah",
+    clue: "LENTERA · 2",
+    prevails: "Tim Merah menang",
+    found: "9 dari 9 agen dalam 6 giliran",
+    eyebrow: "Cara main",
+    title: "Cukup satu HP",
+    stepOf: (n: number, total: number) => `Langkah ${n} dari ${total}`,
   },
-  {
-    title: "Pass and guess",
-    body: "Lay the phone in the middle. Your team debates the clue and taps the cards it believes in. Each card flips to reveal its owner.",
-  },
-  {
-    title: "Claim the night",
-    body: "Find every card of your color first. Touch the Assassin and the game ends at once.",
-  },
-];
+});
+
+type HowCopy = (typeof COPY)["en"];
 
 const MINI_KEY = "rbnrbnrrbabnrbnrbrnbnrbbn".split("");
 
-function Screen({ step }: { step: number }) {
+function Screen({ step, t }: { step: number; t: HowCopy }) {
   if (step === 0) {
     const red = ["Aiko", "Bima", "Sora"];
     const blue = ["Dewi", "Kenji", "Lia"];
     return (
       <div className="flex h-full flex-col gap-3 p-4">
-        <p className="text-center font-condensed text-[0.65rem] uppercase tracking-[0.3em] text-haze">Lobby</p>
+        <p className="text-center font-condensed text-[0.65rem] uppercase tracking-[0.3em] text-haze">{t.lobby}</p>
         <div className="grid flex-1 grid-cols-2 gap-2">
           {[
-            { team: "Red", list: red, cls: "border-red-team/40 bg-red-deep/25 text-red-team" },
-            { team: "Blue", list: blue, cls: "border-blue-team/40 bg-blue-deep/25 text-blue-team" },
+            { team: t.red, list: red, cls: "border-red-team/40 bg-red-deep/25 text-red-team" },
+            { team: t.blue, list: blue, cls: "border-blue-team/40 bg-blue-deep/25 text-blue-team" },
           ].map((col, c) => (
             <div key={col.team} className={`rounded-xl border p-2 ${col.cls}`}>
               <p className="mb-2 font-condensed text-[0.6rem] font-semibold uppercase tracking-[0.2em]">{col.team}</p>
@@ -58,7 +87,7 @@ function Screen({ step }: { step: number }) {
           ))}
         </div>
         <div className="rounded-full bg-gradient-to-r from-mystic to-blush/70 py-2 text-center font-condensed text-[0.65rem] font-semibold uppercase tracking-[0.25em]">
-          Start game
+          {t.start}
         </div>
       </div>
     );
@@ -66,7 +95,7 @@ function Screen({ step }: { step: number }) {
   if (step === 1) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-4 p-4 text-center">
-        <p className="font-condensed text-[0.6rem] uppercase tracking-[0.3em] text-red-team">Red Spymaster only</p>
+        <p className="font-condensed text-[0.6rem] uppercase tracking-[0.3em] text-red-team">{t.spyOnly}</p>
         <div className="grid grid-cols-5 gap-1">
           {MINI_KEY.map((k, i) => (
             <motion.span
@@ -92,7 +121,7 @@ function Screen({ step }: { step: number }) {
             transition={{ duration: 1.2, delay: 0.2 }}
           />
           <Fingerprint className="relative h-3.5 w-3.5" />
-          <span className="relative">Hold to reveal</span>
+          <span className="relative">{t.hold}</span>
         </motion.div>
       </div>
     );
@@ -106,8 +135,8 @@ function Screen({ step }: { step: number }) {
     return (
       <div className="flex h-full flex-col gap-3 p-3">
         <div className="flex items-center justify-between rounded-lg bg-red-deep/30 px-3 py-1.5">
-          <span className="font-condensed text-[0.6rem] uppercase tracking-[0.2em] text-red-team">Red turn</span>
-          <span className="font-display text-[0.7rem] text-ivory">LANTERN · 2</span>
+          <span className="font-condensed text-[0.6rem] uppercase tracking-[0.2em] text-red-team">{t.redTurn}</span>
+          <span className="font-display text-[0.7rem] text-ivory">{t.clue}</span>
         </div>
         <div className="grid flex-1 grid-cols-5 gap-1">
           {Array.from({ length: 25 }, (_, i) => {
@@ -138,41 +167,39 @@ function Screen({ step }: { step: number }) {
       <motion.div initial={{ scale: 0, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 200, damping: 12 }}>
         <Trophy className="h-10 w-10 text-gold drop-shadow-[0_0_12px_rgba(231,197,138,.8)]" />
       </motion.div>
-      <p className="font-display text-lg text-ivory">Red Team prevails</p>
-      <p className="text-[0.65rem] text-haze">9 of 9 agents found in 6 turns</p>
+      <p className="font-display text-lg text-ivory">{t.prevails}</p>
+      <p className="text-[0.65rem] text-haze">{t.found}</p>
     </div>
   );
 }
 
 export function HowToPlay() {
+  const t = useCopy(COPY);
+  const steps = t.steps;
   const [step, setStep] = useState(0);
   const [paused, setPaused] = useState(false);
 
   useEffect(() => {
     if (paused) return;
-    const t = setTimeout(() => setStep((s) => (s + 1) % STEPS.length), 4800);
-    return () => clearTimeout(t);
-  }, [step, paused]);
+    const id = setTimeout(() => setStep((s) => (s + 1) % steps.length), 4800);
+    return () => clearTimeout(id);
+  }, [step, paused, steps.length]);
 
   return (
     <section
       id="how"
-      className="relative overflow-hidden bg-[radial-gradient(70%_60%_at_80%_50%,#2b1a4a_0%,#100b20_70%)] py-24 md:py-32"
+      className="relative overflow-hidden bg-[radial-gradient(70%_60%_at_80%_50%,#2b1a4a_0%,#100b20_70%)] py-20 sm:py-24 md:py-32"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
-      <div className="relative mx-auto grid max-w-7xl items-center gap-16 px-6 sm:px-10 lg:grid-cols-[1fr_auto] lg:gap-28">
+      <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-5 sm:gap-16 sm:px-10 lg:grid-cols-[1fr_auto] lg:gap-28">
         <div>
-          <SectionHeading
-            eyebrow="How to play"
-            title="One phone is all you need"
-            lead="NAKULA turns a single phone into a game table. Private screens protect secrets while it travels from hand to hand."
-          />
-          <ol className="mt-12 space-y-2">
-            {STEPS.map((s, i) => {
+          <SectionHeading eyebrow={t.eyebrow} title={t.title} />
+          <ol className="mt-10 space-y-2 sm:mt-12">
+            {steps.map((s, i) => {
               const active = i === step;
               return (
-                <li key={s.title}>
+                <li key={i}>
                   <button
                     type="button"
                     onClick={() => {
@@ -226,7 +253,7 @@ export function HowToPlay() {
         <div className="relative mx-auto">
           <div aria-hidden className="absolute -inset-16 rounded-full bg-mystic/25 blur-[90px]" />
           <motion.div
-            className="relative h-[520px] w-[262px] rounded-[44px] border border-lavender/30 bg-gradient-to-b from-[#2a1c48] to-[#140d28] p-3 shadow-[0_50px_100px_-30px_rgba(0,0,0,.9),inset_0_1px_0_rgba(255,255,255,.15)]"
+            className="relative h-[480px] w-[244px] rounded-[44px] sm:h-[520px] sm:w-[262px] border border-lavender/30 bg-gradient-to-b from-[#2a1c48] to-[#140d28] p-3 shadow-[0_50px_100px_-30px_rgba(0,0,0,.9),inset_0_1px_0_rgba(255,255,255,.15)]"
             initial={{ rotate: 0 }}
             whileInView={{ rotate: [0, -2, 2, 0] }}
             viewport={{ once: true }}
@@ -243,12 +270,12 @@ export function HowToPlay() {
                   exit={{ opacity: 0, x: -40 }}
                   transition={{ duration: 0.45 }}
                 >
-                  <Screen step={step} />
+                  <Screen step={step} t={t} />
                 </motion.div>
               </AnimatePresence>
             </div>
           </motion.div>
-          <p className="mt-6 text-center font-condensed text-xs uppercase tracking-[0.3em] text-dusk">Step {step + 1} of 4</p>
+          <p className="mt-6 text-center font-condensed text-xs uppercase tracking-[0.3em] text-dusk">{t.stepOf(step + 1, steps.length)}</p>
         </div>
       </div>
     </section>

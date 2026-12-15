@@ -1,13 +1,21 @@
 "use client";
 
 import { motion, useMotionValue, useSpring, useTransform } from "motion/react";
-import { BookOpen, Clock, Gauge, Play, Users } from "lucide-react";
+import { BookOpen, Clock, Gauge, GraduationCap, Play, Users } from "lucide-react";
 import { useState } from "react";
 import { GameArt } from "@/components/art/GameArt";
 import { RulesList } from "@/components/game/GameShell";
 import { GlassButton } from "@/components/ui/GlassButton";
 import { Modal } from "@/components/ui/Modal";
+import { defineCopy, useCopy } from "@/lib/i18n";
+import { COMMON } from "@/lib/strings";
+import { startTour } from "@/lib/tour";
 import type { GameMeta } from "@/lib/games/registry";
+
+const COPY = defineCopy({
+  en: { playGame: (title: string) => `Play ${title}`, guided: "Guided tutorial" },
+  id: { playGame: (title: string) => `Main ${title}`, guided: "Tutorial terpandu" },
+});
 
 export function GameFacts({ game, className = "" }: { game: GameMeta; className?: string }) {
   return (
@@ -27,18 +35,35 @@ export function GameFacts({ game, className = "" }: { game: GameMeta; className?
 
 /** Button that opens a game's rules in a modal. */
 export function RulesButton({ game, size = "md", variant = "ghost" }: { game: GameMeta; size?: "sm" | "md" | "lg"; variant?: "ghost" | "secondary" }) {
+  const t = useCopy(COPY);
+  const c = useCopy(COMMON);
   const [open, setOpen] = useState(false);
   return (
     <>
       <GlassButton variant={variant} size={size} icon={<BookOpen className="h-4 w-4" />} onClick={() => setOpen(true)}>
-        How to play
+        {c.rules}
       </GlassButton>
-      <Modal open={open} onClose={() => setOpen(false)} title={game.title} eyebrow="How to play">
+      <Modal open={open} onClose={() => setOpen(false)} title={game.title} eyebrow={c.rules}>
         <p className="mb-5 text-haze">{game.description}</p>
         <RulesList rules={game.rules} />
-        <GlassButton href={game.href} gate variant="primary" className="mt-6 w-full" icon={<Play className="h-4 w-4" />} onClick={() => setOpen(false)}>
-          Play {game.title}
-        </GlassButton>
+        <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+          <GlassButton href={game.href} gate variant="primary" className="flex-1" icon={<Play className="h-4 w-4" />} onClick={() => setOpen(false)}>
+            {t.playGame(game.title)}
+          </GlassButton>
+          <GlassButton
+            href={game.href}
+            gate
+            variant="secondary"
+            className="flex-1"
+            icon={<GraduationCap className="h-4 w-4" />}
+            onClick={() => {
+              startTour(game.id);
+              setOpen(false);
+            }}
+          >
+            {t.guided}
+          </GlassButton>
+        </div>
       </Modal>
     </>
   );
@@ -46,6 +71,7 @@ export function RulesButton({ game, size = "md", variant = "ghost" }: { game: Ga
 
 /** Collectible style game card with tilt on hover. */
 export function GameCard({ game, index = 0 }: { game: GameMeta; index?: number }) {
+  const c = useCopy(COMMON);
   const mx = useMotionValue(0);
   const my = useMotionValue(0);
   const rx = useSpring(useTransform(my, [-0.5, 0.5], [7, -7]), { stiffness: 200, damping: 20 });
@@ -96,7 +122,7 @@ export function GameCard({ game, index = 0 }: { game: GameMeta; index?: number }
           <GameFacts game={game} className="mt-4" />
           <div className="mt-auto flex flex-wrap gap-2 pt-5">
             <GlassButton href={game.href} gate variant="primary" size="md" icon={<Play className="h-4 w-4" />} className="flex-1">
-              Play
+              {c.play}
             </GlassButton>
             <RulesButton game={game} size="md" />
           </div>
