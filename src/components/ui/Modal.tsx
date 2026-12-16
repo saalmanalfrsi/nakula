@@ -23,14 +23,12 @@ export function Modal({
   open,
   onClose,
   title,
-  eyebrow,
   children,
   wide = false,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
-  eyebrow?: string;
   children: React.ReactNode;
   wide?: boolean;
 }) {
@@ -82,7 +80,7 @@ export function Modal({
         >
           <motion.button
             aria-label={t.close}
-            className="absolute inset-0 cursor-default bg-ink/70 backdrop-blur-sm"
+            className="absolute inset-0 cursor-default bg-ink/80"
             onClick={onClose}
             tabIndex={-1}
           />
@@ -92,7 +90,7 @@ export function Modal({
             aria-modal="true"
             aria-label={title}
             tabIndex={-1}
-            className={`panel scroll-thin relative max-h-[88svh] w-full overflow-y-auto overscroll-contain rounded-t-[28px] p-6 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+1rem))] outline-none sm:rounded-[28px] sm:p-8 ${
+            className={`panel scroll-thin relative max-h-[88svh] w-full overflow-y-auto overscroll-contain p-6 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+1rem))] outline-none sm:p-8 ${
               wide ? "sm:max-w-3xl" : "sm:max-w-lg"
             }`}
             initial={{ y: 60, opacity: 0, scale: 0.98 }}
@@ -101,17 +99,14 @@ export function Modal({
             transition={{ type: "spring", stiffness: 320, damping: 32 }}
           >
             <div className="mb-5 flex items-start justify-between gap-4">
-              <div>
-                {eyebrow && <p className="eyebrow mb-2">{eyebrow}</p>}
-                <h2 className="font-display text-2xl font-semibold tracking-wide sm:text-3xl">{title}</h2>
-              </div>
+              <h2 className="font-display text-2xl leading-tight text-washi sm:text-3xl">{title}</h2>
               <button
                 type="button"
                 onClick={() => {
                   playSound("tap");
                   onClose();
                 }}
-                className="glass-btn glass-btn--ghost glass-btn--icon shrink-0"
+                className="plate plate--ghost plate--icon shrink-0"
                 aria-label={t.close}
               >
                 <X className="h-4 w-4" />

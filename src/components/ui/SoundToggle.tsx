@@ -25,7 +25,7 @@ export function SoundToggle({ className = "" }: { className?: string }) {
       aria-pressed={on}
       aria-label={on ? t.soundOff : t.soundOn}
       title={on ? t.soundOff : t.soundOn}
-      className={`glass-btn glass-btn--ghost glass-btn--icon ${className}`}
+      className={`plate plate--ghost plate--icon ${className}`}
     >
       {on ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
     </button>

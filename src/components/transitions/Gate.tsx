@@ -1,9 +1,9 @@
 "use client";
 
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion } from "motion/react";
 import { useRouter } from "next/navigation";
-import { createContext, useCallback, useContext, useRef, useState, useTransition } from "react";
-import { Monogram } from "@/components/brand/Wordmark";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, useTransition } from "react";
+import { Fox } from "@/components/valley/Fox";
 import { playSound } from "@/lib/sound";
 
 type Navigate = (href: string) => void;
@@ -29,19 +29,7 @@ function Panel({ side }: { side: "left" | "right" }) {
       exit={{ x: from }}
       transition={{ duration: 0.6, ease: EASE }}
     >
-      <div className="absolute inset-0 bg-gradient-to-b from-plum via-royal to-midnight" />
-      <div
-        className="absolute inset-0 opacity-[0.16]"
-        style={{
-          backgroundImage:
-            "linear-gradient(rgba(247,241,250,.9) 1px, transparent 1px), linear-gradient(90deg, rgba(247,241,250,.9) 1px, transparent 1px)",
-          backgroundSize: "64px 84px",
-        }}
-      />
-      <svg className="absolute inset-0 h-full w-full text-lavender opacity-[0.12]" aria-hidden>
-        <rect width="100%" height="100%" fill="url(#nk-asanoha)" />
-      </svg>
-      <div className={`absolute inset-y-0 w-[3px] bg-gradient-to-b from-gold/0 via-gold/80 to-gold/0 ${side === "left" ? "right-0" : "left-0"}`} />
+      <div className={`shoji ${side === "left" ? "shoji--left" : ""}`} />
     </motion.div>
   );
 }
@@ -69,6 +57,12 @@ export function GateProvider({ children }: { children: React.ReactNode }) {
   );
 
   const shut = phase === "closing" || (phase === "closed" && isPending);
+  const stride = useMotionValue(0);
+  useEffect(() => {
+    if (!shut) return;
+    const walk = animate(stride, stride.get() + 4000, { duration: 8, ease: "linear" });
+    return () => walk.stop();
+  }, [shut, stride]);
 
   return (
     <GateContext.Provider value={go}>
@@ -84,11 +78,11 @@ export function GateProvider({ children }: { children: React.ReactNode }) {
             <Panel side="left" />
             <Panel side="right" />
             <motion.div
-              className="absolute inset-0 flex items-center justify-center"
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 1.15 }}
-              transition={{ duration: 0.45, delay: 0.25 }}
+              className="absolute inset-x-0 bottom-[24%] flex justify-center"
+              initial={{ opacity: 0, x: "-22vw" }}
+              animate={{ opacity: 1, x: "0vw" }}
+              exit={{ opacity: 0, x: "16vw" }}
+              transition={{ duration: 0.5, delay: 0.2, ease: "linear" }}
               onAnimationComplete={(def) => {
                 if (phase === "closing" && def && typeof def === "object" && "opacity" in def && def.opacity === 1) {
                   setPhase("closed");
@@ -97,9 +91,7 @@ export function GateProvider({ children }: { children: React.ReactNode }) {
                 }
               }}
             >
-              <div className="relative flex h-24 w-24 items-center justify-center rounded-full border border-gold/50 bg-midnight/60 shadow-[0_0_60px_10px_rgba(233,177,210,.25)]">
-                <Monogram className="h-10 w-auto text-ivory" />
-              </div>
+              <Fox travel={stride} className="shoji-fox" />
             </motion.div>
           </motion.div>
         )}

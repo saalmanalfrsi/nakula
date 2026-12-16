@@ -1,118 +1,201 @@
 "use client";
 
+import { useInView } from "motion/react";
 import Link from "next/link";
-import { Wordmark } from "@/components/brand/Wordmark";
-import { Fireflies } from "@/components/art/Atmosphere";
+import { useEffect, useRef } from "react";
+import { createWater, MAX_RINGS, type Lamp, type Ring } from "@/components/valley/lakeWater";
+import { STRIPS } from "@/components/valley/tiles";
 import { useGames } from "@/lib/games/useGames";
 import { defineCopy, useCopy } from "@/lib/i18n";
-
-export const REPO_URL = "https://github.com/saalmanalfrsi/nakula";
+import { playSound } from "@/lib/sound";
+import { useCalmMotion } from "@/lib/useCalmMotion";
 
 const COPY = defineCopy({
-  en: {
-    about: "Party games for friends who share one phone.",
-    play: "Play",
-    dashboard: "Dashboard",
-    explore: "Explore",
-    library: "Game library",
-    leaderboard: "Leaderboard",
-    aboutLink: "About",
-    project: "Project",
-    source: "Source code",
-    privacy: "Privacy",
-    rights: "© 2026 NAKULA. Original artwork.",
-    motto: "One phone. Many friends.",
-  },
-  id: {
-    about: "Game pesta untuk teman yang berbagi satu HP.",
-    play: "Main",
-    dashboard: "Dasbor",
-    explore: "Jelajahi",
-    library: "Daftar game",
-    leaderboard: "Peringkat",
-    aboutLink: "Tentang",
-    project: "Proyek",
-    source: "Kode sumber",
-    privacy: "Privasi",
-    rights: "© 2026 NAKULA. Karya orisinal.",
-    motto: "Satu HP. Banyak teman.",
-  },
+  en: { nav: "Lanterns on the lake", champions: "Champions", about: "About" },
+  id: { nav: "Lentera di danau", champions: "Juara", about: "Tentang" },
 });
 
+/** Where each lantern rests, as a share of the lake: wide screens, then tall ones. */
+const BERTHS: { wide: [number, number]; tall: [number, number] }[] = [
+  { wide: [0.11, 0.72], tall: [0.27, 0.4] },
+  { wide: [0.27, 0.89], tall: [0.73, 0.46] },
+  { wide: [0.42, 0.73], tall: [0.26, 0.6] },
+  { wide: [0.59, 0.9], tall: [0.74, 0.66] },
+  { wide: [0.74, 0.72], tall: [0.28, 0.79] },
+  { wide: [0.89, 0.88], tall: [0.73, 0.85] },
+];
+
+/**
+ * The road ends at a lake. The name floats on it as light, and the site links
+ * are paper lanterns that drift, bump into ripples and find their way back.
+ */
 export function SiteFooter() {
   const t = useCopy(COPY);
   const games = useGames();
-  return (
-    <footer className="relative overflow-hidden bg-midnight pb-28 pt-40 md:pb-0">
-      {/* Layered ridge silhouettes */}
-      <svg aria-hidden viewBox="0 0 1600 260" preserveAspectRatio="none" className="absolute inset-x-0 top-0 h-44 w-full">
-        <defs>
-          <linearGradient id="footer-ridge-a" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#2a1c48" />
-            <stop offset="1" stopColor="#100b20" />
-          </linearGradient>
-        </defs>
-        <path d="M0 150L120 120L210 136L320 90L420 118L520 70L610 104L720 84L840 120L960 80L1060 112L1180 60L1280 100L1400 84L1500 118L1600 96L1600 260L0 260Z" fill="#1d1336" />
-        <path d="M0 190L140 160L260 176L380 140L500 170L640 130L760 168L900 150L1020 176L1160 138L1300 170L1440 150L1600 172L1600 260L0 260Z" fill="url(#footer-ridge-a)" />
-        <g fill="#2a1c48">
-          <path d="M1186 60L1180 40L1174 60Z" />
-          <rect x="1170" y="60" width="20" height="10" />
-          <path d="M1162 60Q1180 52 1198 60L1192 54L1168 54Z" />
-        </g>
-      </svg>
-      <Fireflies count={10} seed={44} className="top-10 h-56" />
+  const calm = useCalmMotion();
+  const lake = useRef<HTMLElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const boats = useRef<(HTMLAnchorElement | null)[]>([]);
+  const visible = useInView(lake, { margin: "120px" });
 
-      <div className="relative mx-auto max-w-7xl px-6 pb-10 sm:px-10">
-        <div className="grid grid-cols-2 gap-10 border-b border-lavender/10 pb-12 md:grid-cols-[1.4fr_1fr_1fr_1fr] md:gap-12">
-          <div className="col-span-2 md:col-span-1">
-            <Wordmark className="h-7 w-auto text-ivory" />
-            <p className="mt-5 max-w-xs text-sm leading-relaxed text-haze">{t.about}</p>
-          </div>
-          <FooterColumn title={t.play} links={[{ href: "/play", label: t.dashboard }, ...games.map((g) => ({ href: g.href, label: g.title }))]} />
-          <FooterColumn
-            title={t.explore}
-            links={[
-              { href: "/games", label: t.library },
-              { href: "/leaderboard", label: t.leaderboard },
-              { href: "/about", label: t.aboutLink },
-            ]}
-          />
-          <FooterColumn
-            title={t.project}
-            links={[
-              { href: REPO_URL, label: t.source, external: true },
-              { href: "/about#privacy", label: t.privacy },
-            ]}
-          />
-        </div>
-        <div className="flex flex-col items-start justify-between gap-3 pt-8 text-xs text-dusk sm:flex-row sm:items-center">
-          <p>{t.rights}</p>
-          <p className="font-condensed uppercase tracking-[0.3em]">{t.motto}</p>
-        </div>
-      </div>
-    </footer>
-  );
-}
+  useEffect(() => {
+    const el = lake.current;
+    const cv = canvas.current;
+    if (!el || !cv || !visible) return;
+    const water = createWater(cv);
+    const rings: Ring[] = [];
+    const body = BERTHS.map(() => ({ x: 0, y: 0, vx: 0, vy: 0 }));
+    let w = 0;
+    let h = 0;
+    let homes: { x: number; y: number; r: number }[] = [];
 
-function FooterColumn({ title, links }: { title: string; links: { href: string; label: string; external?: boolean }[] }) {
+    const fit = () => {
+      w = el.clientWidth;
+      h = el.clientHeight;
+      const tall = w < 768 || w < h;
+      homes = BERTHS.map((b, i) => {
+        const [x, y] = tall ? b.tall : b.wide;
+        return { x: x * w, y: y * h, r: (boats.current[i]?.offsetWidth ?? 130) * 0.5 };
+      });
+      const nw = Math.min(w * (tall ? 0.9 : 0.84), 1500);
+      water?.resize(w, h, Math.min(window.devicePixelRatio || 1, tall ? 2 : 1.5), {
+        x: (w - nw) / 2,
+        y: h * (tall ? 0.12 : 0.13),
+        w: nw,
+        h: nw * (tall ? 0.26 : 0.19),
+      });
+    };
+    const ripple = (x: number, y: number, power: number) => {
+      if (rings.length >= MAX_RINGS) rings.shift();
+      rings.push({ x, y, age: 0, power });
+    };
+    const lamps = (): Lamp[] => homes.map((m, i) => ({ x: m.x + body[i].x, y: m.y + body[i].y, r: m.r }));
+
+    fit();
+    if (calm) {
+      const still = () => {
+        fit();
+        water?.draw(4, [], lamps());
+      };
+      still();
+      window.addEventListener("resize", still);
+      return () => {
+        window.removeEventListener("resize", still);
+        water?.dispose();
+      };
+    }
+
+    let px = -999;
+    let py = -999;
+    const local = (e: PointerEvent) => {
+      const r = el.getBoundingClientRect();
+      return [e.clientX - r.left, e.clientY - r.top];
+    };
+    const onMove = (e: PointerEvent) => {
+      const [x, y] = local(e);
+      if (Math.hypot(x - px, y - py) < 46) return;
+      px = x;
+      py = y;
+      ripple(x, y, 0.55);
+    };
+    const onDown = (e: PointerEvent) => {
+      const [x, y] = local(e);
+      ripple(x, y, 1.5);
+    };
+    el.addEventListener("pointermove", onMove, { passive: true });
+    el.addEventListener("pointerdown", onDown, { passive: true });
+    window.addEventListener("resize", fit);
+
+    let frame = 0;
+    let last = performance.now();
+    let lap = 0;
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const time = now / 1000;
+      for (let i = rings.length - 1; i >= 0; i--) {
+        rings[i].age += dt;
+        if (rings[i].age > 4) rings.splice(i, 1);
+      }
+      body.forEach((b, i) => {
+        const home = homes[i];
+        // Each ring shoves a lantern once, as its front passes underneath.
+        for (const r of rings) {
+          const dx = home.x + b.x - r.x;
+          const dy = (home.y + b.y - r.y) * 2.5;
+          const dist = Math.hypot(dx, dy) + 0.01;
+          const front = Math.abs(dist - r.age * 150);
+          if (front < 34) {
+            const push = (1 - front / 34) * r.power * Math.exp(-r.age * 1.1) * 260 * dt;
+            b.vx += (dx / dist) * push;
+            b.vy += (dy / dist) * push * 0.4;
+          }
+        }
+        b.vx += (Math.sin(time * 0.31 + i * 1.9) * 9 - b.x * 0.9 - b.vx * 0.9) * dt;
+        b.vy += (Math.cos(time * 0.43 + i * 2.6) * 4 - b.y * 1.1 - b.vy * 0.9) * dt;
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        const bob = Math.sin(time * 1.2 + i * 1.4) * 2.4;
+        const boat = boats.current[i];
+        if (boat) boat.style.transform = `translate3d(${b.x.toFixed(2)}px, ${(b.y + bob).toFixed(2)}px, 0)`;
+      });
+      // Now and then a lantern dips and leaves a ring of its own.
+      if (time > lap) {
+        const i = Math.floor(time) % homes.length;
+        ripple(homes[i].x + body[i].x, homes[i].y + body[i].y, 0.5);
+        lap = time + 1.7;
+      }
+      water?.draw(time % 600, rings, lamps());
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(frame);
+      el.removeEventListener("pointermove", onMove);
+      el.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("resize", fit);
+      water?.dispose();
+    };
+  }, [visible, calm]);
+
+  const links = [...games.map((g) => ({ href: g.href, label: g.title })), { href: "/leaderboard", label: t.champions }, { href: "/about", label: t.about }];
   return (
-    <div>
-      <p className="eyebrow mb-4 text-gold">{title}</p>
-      <ul className="space-y-2.5">
-        {links.map((l) => (
-          <li key={l.href + l.label}>
-            {l.external ? (
-              <a href={l.href} target="_blank" rel="noreferrer" className="text-sm text-haze transition-colors hover:text-ivory">
-                {l.label}
-              </a>
-            ) : (
-              <Link href={l.href} className="text-sm text-haze transition-colors hover:text-ivory">
-                {l.label}
+    <footer ref={lake} className="lake">
+      <canvas ref={canvas} aria-hidden className="absolute inset-0 h-full w-full" />
+      <nav aria-label={t.nav}>
+        <ul>
+          {links.map((l, i) => (
+            <li
+              key={l.href}
+              className="lake-berth"
+              style={
+                {
+                  "--wx": BERTHS[i].wide[0],
+                  "--wy": BERTHS[i].wide[1],
+                  "--tx": BERTHS[i].tall[0],
+                  "--ty": BERTHS[i].tall[1],
+                  "--lag": `${i * -0.7}s`,
+                } as React.CSSProperties
+              }
+            >
+              <Link
+                ref={(node) => {
+                  boats.current[i] = node;
+                }}
+                href={l.href}
+                className="lantern"
+                onClick={() => playSound("tap")}
+              >
+                <span className="lantern-paper" style={{ "--len": Math.max(6, ...l.label.split(" ").map((s) => s.length)) } as React.CSSProperties}>
+                  {l.label}
+                </span>
               </Link>
-            )}
-          </li>
-        ))}
-      </ul>
-    </div>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <div aria-hidden className="lake-reeds" style={{ backgroundImage: STRIPS.reeds }} />
+      <p className="lake-mark">© 2026 NAKULA</p>
+    </footer>
   );
 }

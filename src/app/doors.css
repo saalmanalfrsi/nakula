@@ -1,0 +1,310 @@
+@layer components {
+/* ───────────── Paintings ───────────── */
+
+.art-swing {
+  animation: art-swing 6s ease-in-out var(--lag) infinite alternate;
+}
+@keyframes art-swing {
+  from {
+    transform: rotate(-1.1deg);
+  }
+  to {
+    transform: rotate(1.1deg);
+  }
+}
+/* Each step of a drum is 100 units, the height of its window. */
+.art-roll {
+  animation: art-roll 10s cubic-bezier(0.7, 0, 0.2, 1) var(--lag) infinite;
+}
+@keyframes art-roll {
+  0%,
+  19% {
+    transform: translateY(0);
+  }
+  25%,
+  44% {
+    transform: translateY(-100px);
+  }
+  50%,
+  69% {
+    transform: translateY(-200px);
+  }
+  75%,
+  94% {
+    transform: translateY(-300px);
+  }
+  100% {
+    transform: translateY(-400px);
+  }
+}
+.art-part-l {
+  --part: -9px;
+}
+.art-part-r {
+  --part: 9px;
+}
+.art-part-l,
+.art-part-r {
+  animation: art-part 5s var(--ease-silk) infinite alternate;
+}
+@keyframes art-part {
+  0%,
+  35% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(var(--part));
+  }
+}
+.art-seam {
+  transform: scaleX(2.6);
+  transform-origin: 200px 0;
+}
+.art-needle {
+  transform: rotate(34deg);
+  animation: art-needle 9s cubic-bezier(0.5, 0, 0.2, 1) infinite;
+}
+@keyframes art-needle {
+  0%,
+  100% {
+    transform: rotate(34deg);
+  }
+  22%,
+  36% {
+    transform: rotate(-52deg);
+  }
+  52%,
+  66% {
+    transform: rotate(8deg);
+  }
+  80% {
+    transform: rotate(62deg);
+  }
+}
+
+/* ───────────── The four doors of the play page ───────────── */
+
+.doors {
+  display: flex;
+  height: 100svh;
+  min-height: 460px;
+  background: #1a0c12;
+}
+.door {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  transition: flex-grow 0.9s var(--ease-silk);
+  animation: door-in 1.1s var(--ease-silk) calc(var(--i) * 90ms) both;
+}
+@keyframes door-in {
+  from {
+    transform: translateX(calc((1.5 - var(--i)) * -46%));
+    opacity: 0;
+  }
+}
+.door-link {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border: solid #22100d;
+  border-width: 0 7px 12px;
+  outline-offset: -14px;
+  color: var(--color-washi);
+}
+/* Thin brass line inside each lacquer frame. */
+.door-link::after {
+  content: "";
+  position: absolute;
+  inset: 0 5px 5px;
+  border: solid rgb(231 197 138 / 0.34);
+  border-width: 0 1px 1px;
+  pointer-events: none;
+}
+.door-art {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+}
+/* The painting keeps its size while the door slides, so nothing squashes. */
+.door-art .game-art {
+  flex: none;
+  width: max(100%, 34vw);
+  height: 100%;
+  transition: transform 1.1s var(--ease-silk);
+}
+.door-label {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 7rem 1rem 8svh;
+  text-align: center;
+  background: linear-gradient(transparent, rgb(10 5 18 / 0.78) 55%);
+}
+.door-name {
+  font-family: var(--font-display);
+  font-size: clamp(1.7rem, 2.75vw, 3.3rem);
+  line-height: 1.05;
+  white-space: nowrap;
+}
+.door-people {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #dccdf0;
+}
+.door-slip {
+  margin-bottom: 0.5rem;
+  padding: 0.55rem 1.1rem 0.6rem;
+  background: var(--color-washi);
+  border-block: 3px solid var(--color-shu);
+  color: var(--color-sumi);
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  line-height: 1.2;
+}
+.door-slip small {
+  display: block;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+@media (hover: hover) and (min-width: 768px) {
+  .door:is(:hover, :focus-within) {
+    flex-grow: 1.45;
+  }
+  .door:is(:hover, :focus-within) .game-art {
+    transform: scale(1.05);
+  }
+}
+/* Phones and upright tablets: two by two, inside the bars. */
+@media (max-width: 767px), (max-aspect-ratio: 1/1) {
+  .doors {
+    display: grid;
+    grid-template: 1fr 1fr / 1fr 1fr;
+    height: auto;
+    min-height: max(100svh, 520px);
+    padding: calc(max(env(safe-area-inset-top), 0.75rem) + 4.1rem) 0 calc(max(env(safe-area-inset-bottom), 0.75rem) + 4.1rem);
+  }
+  .door-link {
+    border-width: 4px;
+  }
+  .door-link::after {
+    inset: 3px;
+    border-width: 1px;
+  }
+  .door-art .game-art {
+    width: 100%;
+  }
+  .door-label {
+    gap: 0.2rem;
+    padding: 3.5rem 0.4rem 0.95rem;
+  }
+  .door-name {
+    font-size: clamp(1.15rem, 5.9vw, 3rem);
+  }
+  .door-people {
+    font-size: 0.95rem;
+  }
+  .door-slip {
+    margin-bottom: 0.35rem;
+    padding: 0.3rem 0.8rem 0.35rem;
+    font-size: 1rem;
+  }
+}
+@media (min-width: 768px) and (max-aspect-ratio: 1/1) {
+  .doors {
+    padding-bottom: 0;
+  }
+}
+
+/* ───────────── The ledger on the mat: last games and settings ───────────── */
+
+.mat {
+  position: relative;
+  overflow: clip;
+  padding: clamp(3.5rem, 9vw, 7rem) 1.1rem clamp(5rem, 11vw, 8rem);
+  background:
+    linear-gradient(rgb(26 12 18 / 0.85), transparent 5rem, transparent calc(100% - 9rem), #0c0718),
+    radial-gradient(60rem 34rem at 50% 45%, rgb(255 206 130 / 0.16), transparent),
+    linear-gradient(90deg, transparent calc(50% - 21px), #1b1233 calc(50% - 21px) calc(50% + 21px), transparent calc(50% + 21px)) calc(50% + 38rem) 0 / 76rem 100%,
+    repeating-linear-gradient(rgb(20 10 34 / 0.34) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(90deg, rgb(20 10 34 / 0.12) 0 14px, transparent 14px 28px),
+    #4a3d45;
+}
+.ledger {
+  --color-ivory: #2a1438;
+  --color-washi: #2a1438;
+  --color-haze: #6a5266;
+  --color-dusk: #846d7c;
+  --color-lavender: #2a1438;
+  --color-red-team: #a82c43;
+  --color-blue-team: #215391;
+  --color-gold: #8a5a1c;
+  --fold: 0deg;
+  position: relative;
+  max-width: 27rem;
+  margin: 0 auto;
+  color: var(--color-ivory);
+  /* The cover peeks out around the pages. */
+  padding: 0 0 9px;
+  border-radius: 5px;
+  background: #8e2036;
+  box-shadow:
+    0 0 0 7px #8e2036,
+    0 34px 50px 6px rgb(12 6 20 / 0.55);
+}
+.ledger :is(.rail, .plate, .knob) {
+  --color-ivory: #f7f1fa;
+  --color-washi: #f6ead8;
+  --color-haze: #b4a5cf;
+}
+.ledger .range {
+  --color-blush: #c93a45;
+  --color-ivory: #f6ead8;
+  --color-mystic: #8e2036;
+  background: linear-gradient(90deg, var(--color-blush) var(--fill, 50%), rgb(42 20 56 / 0.18) var(--fill, 50%));
+}
+.ledger .range::-webkit-slider-thumb {
+  box-shadow: none;
+}
+.ledger-page {
+  position: relative;
+  padding: clamp(1.8rem, 5vw, 3.2rem) clamp(1.35rem, 4.5vw, 3.2rem);
+  background: linear-gradient(var(--fold), rgb(96 52 34 / 0.3), rgb(96 52 34 / 0.06) 2.2rem, transparent 5rem), #f8eedd;
+}
+.ledger-page + .ledger-page {
+  --fold: 180deg;
+}
+.ledger-page li {
+  border-top: 2px dotted rgb(42 20 56 / 0.22);
+}
+.ledger-page li:first-child {
+  border-top: 3px solid #2a1438;
+}
+@media (min-width: 860px) {
+  .ledger[data-spread="true"] {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    max-width: 66rem;
+  }
+  .ledger[data-spread="true"] .ledger-page {
+    --fold: 270deg;
+  }
+  .ledger[data-spread="true"] .ledger-page + .ledger-page {
+    --fold: 90deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-motion="full"]) :is(.art-swing, .art-roll, .art-part-l, .art-part-r, .art-needle, .door) {
+    animation: none;
+  }
+}
+html[data-motion="reduced"] :is(.art-swing, .art-roll, .art-part-l, .art-part-r, .art-needle, .door) {
+  animation: none;
+}
+}

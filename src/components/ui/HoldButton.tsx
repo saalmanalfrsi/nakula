@@ -1,8 +1,8 @@
 "use client";
 
 import { animate, motion, useMotionValue, useTransform } from "motion/react";
-import { Fingerprint } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
+import { ignoreRelease } from "@/lib/ghostClick";
 import { playSound } from "@/lib/sound";
 import { useCopy } from "@/lib/i18n";
 import { haptic } from "@/lib/settings";
@@ -18,23 +18,22 @@ export function HoldButton({
   duration = 900,
   variant = "primary",
   className = "",
-  icon,
 }: {
   onComplete: () => void;
   label?: string;
   duration?: number;
   variant?: "primary" | "red" | "blue" | "danger";
   className?: string;
-  icon?: React.ReactNode;
 }) {
   const t = useCopy(COMMON);
   const text = label ?? t.holdToReveal;
   const progress = useMotionValue(0);
-  const width = useTransform(progress, (p) => `${p * 100}%`);
+  const clipPath = useTransform(progress, (p) => `inset(0 ${(1 - p) * 100}% 0 0)`);
   const raf = useRef<number | null>(null);
   const start = useRef<number>(0);
   const done = useRef(false);
   const ticks = useRef(0);
+  const pointer = useRef(false);
 
   const stop = useCallback(() => {
     if (raf.current != null) cancelAnimationFrame(raf.current);
@@ -60,6 +59,7 @@ export function HoldButton({
         raf.current = null;
         done.current = true;
         haptic([10, 30, 18]);
+        if (pointer.current) ignoreRelease();
         onComplete();
         progress.set(0);
         return;
@@ -74,9 +74,10 @@ export function HoldButton({
   return (
     <button
       type="button"
-      className={`glass-btn glass-btn--${variant} glass-btn--lg relative w-full max-w-sm select-none ${className}`}
+      className={`plate plate--${variant} plate--lg relative w-full max-w-sm select-none ${className}`}
       onPointerDown={(e) => {
         (e.currentTarget as HTMLButtonElement).setPointerCapture?.(e.pointerId);
+        pointer.current = true;
         begin();
       }}
       onPointerUp={stop}
@@ -86,6 +87,7 @@ export function HoldButton({
       onKeyDown={(e) => {
         if ((e.key === " " || e.key === "Enter") && !e.repeat) {
           e.preventDefault();
+          pointer.current = false;
           begin();
         }
       }}
@@ -97,10 +99,9 @@ export function HoldButton({
     >
       <motion.span
         aria-hidden
-        className="absolute inset-y-0 left-0 -z-10 bg-gradient-to-r from-blush/50 to-lavender/40"
-        style={{ width }}
+        className="hold-fill absolute inset-0 -z-10"
+        style={{ clipPath }}
       />
-      {icon ?? <Fingerprint className="h-5 w-5" aria-hidden />}
       <span>{text}</span>
     </button>
   );

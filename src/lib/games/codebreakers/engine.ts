@@ -28,7 +28,8 @@ export interface CbSettings {
   boardSize: BoardSize;
   /** Seconds per guessing phase. 0 turns the timer off. */
   timer: number;
-  roleReveal: boolean;
+  /** Seconds the Spymaster has to give a clue. 0 turns the timer off. */
+  clueTimer: number;
   startingTeam: "random" | Team;
 }
 
@@ -36,7 +37,7 @@ export const DEFAULT_CB_SETTINGS: CbSettings = {
   difficulty: "normal",
   boardSize: 25,
   timer: 0,
-  roleReveal: true,
+  clueTimer: 90,
   startingTeam: "random",
 };
 
@@ -55,11 +56,10 @@ export interface ClueRecord {
   guesses: GuessRecord[];
 }
 
-export type TurnEndReason = "neutral" | "opponent" | "limit" | "passed" | "timeout";
+export type TurnEndReason = "neutral" | "opponent" | "limit" | "passed" | "timeout" | "clueTimeout";
 export type GameOverReason = "complete" | "assassin";
 
 export type CbPhase =
-  | { kind: "roles" }
   | { kind: "handoff" }
   | { kind: "spymaster" }
   | { kind: "guessing" }
@@ -81,9 +81,9 @@ export interface CbState {
   phase: CbPhase;
   clue: { word: string; count: number } | null;
   guessesMade: number;
+  /** Seconds left for the clue or for guessing, whichever is on. */
   timeLeft: number | null;
   history: ClueRecord[];
-  rolesSeen: string[];
   startedAt: number;
   endedAt: number | null;
 }
@@ -140,12 +140,11 @@ export function createGame({ players, settings, rng, now, words: chosen }: Creat
     startingTeam,
     currentTeam: startingTeam,
     turn: 1,
-    phase: settings.roleReveal ? { kind: "roles" } : { kind: "handoff" },
+    phase: { kind: "handoff" },
     clue: null,
     guessesMade: 0,
     timeLeft: null,
     history: [],
-    rolesSeen: [],
     startedAt: now,
     endedAt: null,
   };
@@ -179,6 +178,10 @@ export function guessesLeft(state: CbState): number {
 
 export const MAX_CLUE_LENGTH = 24;
 
+/** Seconds the Spymaster gains with one tap, and the most the clock can hold. */
+export const CLUE_TIME_STEP = 30;
+export const MAX_CLUE_SECONDS = 600;
+
 export type ClueError =
   | { code: "empty" | "spaces" | "long" | "chars" }
   | { code: "onBoard" | "close"; word: string };
@@ -203,10 +206,9 @@ export function validateClue(state: Pick<CbState, "words" | "revealed">, raw: st
 }
 
 export type CbAction =
-  | { type: "markRoleSeen"; playerId: string }
-  | { type: "finishRoles" }
   | { type: "openKey" }
   | { type: "closeKey" }
+  | { type: "addClueTime" }
   | { type: "giveClue"; word: string; count: number }
   | { type: "guess"; index: number; now: number }
   | { type: "endTurn" }
@@ -219,21 +221,18 @@ function finish(state: CbState, winner: Team, reason: GameOverReason, lastIndex:
 
 export function reducer(state: CbState, action: CbAction): CbState {
   switch (action.type) {
-    case "markRoleSeen": {
-      if (state.phase.kind !== "roles" || state.rolesSeen.includes(action.playerId)) return state;
-      return { ...state, rolesSeen: [...state.rolesSeen, action.playerId] };
-    }
-    case "finishRoles": {
-      if (state.phase.kind !== "roles") return state;
-      return { ...state, phase: { kind: "handoff" } };
-    }
     case "openKey": {
       if (state.phase.kind !== "handoff") return state;
-      return { ...state, phase: { kind: "spymaster" } };
+      // Closing the key and opening it again keeps the clock where it was.
+      return { ...state, phase: { kind: "spymaster" }, timeLeft: state.timeLeft ?? (state.settings.clueTimer > 0 ? state.settings.clueTimer : null) };
     }
     case "closeKey": {
       if (state.phase.kind !== "spymaster") return state;
       return { ...state, phase: { kind: "handoff" } };
+    }
+    case "addClueTime": {
+      if (state.phase.kind !== "spymaster" || state.timeLeft == null) return state;
+      return { ...state, timeLeft: Math.min(MAX_CLUE_SECONDS, state.timeLeft + CLUE_TIME_STEP) };
     }
     case "giveClue": {
       if (state.phase.kind !== "spymaster") return state;
@@ -286,10 +285,11 @@ export function reducer(state: CbState, action: CbAction): CbState {
       return { ...state, phase: { kind: "turnEnd", reason: "passed", lastIndex: null }, timeLeft: null };
     }
     case "tick": {
-      if (state.phase.kind !== "guessing" || state.timeLeft == null) return state;
+      const { kind } = state.phase;
+      if ((kind !== "guessing" && kind !== "spymaster") || state.timeLeft == null) return state;
       const timeLeft = state.timeLeft - 1;
       if (timeLeft <= 0) {
-        return { ...state, timeLeft: 0, phase: { kind: "turnEnd", reason: "timeout", lastIndex: null } };
+        return { ...state, timeLeft: 0, phase: { kind: "turnEnd", reason: kind === "spymaster" ? "clueTimeout" : "timeout", lastIndex: null } };
       }
       return { ...state, timeLeft };
     }
@@ -310,9 +310,11 @@ export function reducer(state: CbState, action: CbAction): CbState {
   }
 }
 
-/** After a reload, never land on a screen that shows the key. */
-export function sanitizeRestored(state: CbState): CbState {
-  if (state.phase.kind === "spymaster") return { ...state, phase: { kind: "handoff" } };
+/** After a reload, never land on a screen that shows the key. Also moves older saves past the retired role screen. */
+export function sanitizeRestored(saved: CbState): CbState {
+  const state = saved.settings.clueTimer == null ? { ...saved, settings: { ...saved.settings, clueTimer: 0 } } : saved;
+  const kind: string = state.phase.kind;
+  if (kind === "spymaster" || kind === "roles") return { ...state, phase: { kind: "handoff" } };
   return state;
 }
 

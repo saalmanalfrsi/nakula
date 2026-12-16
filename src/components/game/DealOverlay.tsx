@@ -1,40 +1,41 @@
 "use client";
 
-import { motion } from "motion/react";
-import { Monogram } from "@/components/brand/Wordmark";
+import { animate, motion, useMotionValue, useTransform } from "motion/react";
+import { useEffect } from "react";
+import { Fox } from "@/components/valley/Fox";
+import { STRIPS } from "@/components/valley/tiles";
+import { useCalmMotion } from "@/lib/useCalmMotion";
 
-/** Short animated interlude between the lobby and the first screen of a game. */
+/** Short interlude between the lobby and the first screen: the fox runs the cards over. */
 export function DealOverlay({ label }: { label: string }) {
+  const calm = useCalmMotion();
+  const travel = useMotionValue(0);
+  const ground = useTransform(travel, (v) => `${-v}px 0`);
+
+  useEffect(() => {
+    if (calm) return;
+    const run = animate(travel, 1100, { duration: 1.9, ease: "linear" });
+    return () => run.stop();
+  }, [travel, calm]);
+
   return (
     <motion.div
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-midnight/90 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden bg-[linear-gradient(#100b20,#2d1a55_46%,#6f3d83_62%)]"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       role="status"
       aria-live="polite"
     >
-      <div className="relative h-44 w-72">
-        {Array.from({ length: 7 }, (_, i) => (
-          <motion.div
-            key={i}
-            className="absolute left-1/2 top-1/2 h-32 w-24 overflow-hidden rounded-xl border border-gold/50 bg-[linear-gradient(160deg,#4a2d78,#1b1230)] shadow-[0_20px_40px_-15px_rgba(0,0,0,.8)]"
-            style={{ marginLeft: -48, marginTop: -64 }}
-            initial={{ x: 0, y: 220, rotate: 0, opacity: 0 }}
-            animate={{ x: (i - 3) * 30, y: Math.abs(i - 3) * 8, rotate: (i - 3) * 9, opacity: 1 }}
-            transition={{ delay: 0.05 * i, type: "spring", stiffness: 140, damping: 16 }}
-          >
-            <svg className="absolute inset-0 h-full w-full text-lavender opacity-15" aria-hidden>
-              <rect width="100%" height="100%" fill="url(#nk-asanoha)" />
-            </svg>
-            <svg viewBox="0 0 100 100" className="absolute inset-0 m-auto h-14 w-14 text-gold/80" aria-hidden>
-              <use href="#nk-sigil" />
-            </svg>
-          </motion.div>
-        ))}
-      </div>
-      <Monogram className="mt-10 h-8 w-auto text-ivory/80" />
-      <p className="mt-4 font-condensed text-sm uppercase tracking-[0.4em] text-gold">{label}</p>
+      <motion.div
+        aria-hidden
+        className="absolute inset-x-0 bottom-0 h-[44%] bg-repeat-x"
+        style={{ backgroundImage: STRIPS.road, backgroundSize: "auto 100%", backgroundPosition: ground }}
+      />
+      <motion.div className="absolute bottom-[15%] w-[min(62vw,270px)]" initial={{ x: "-70vw" }} animate={{ x: 0 }} exit={{ x: "80vw" }} transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}>
+        <Fox travel={travel} className="w-full" />
+      </motion.div>
+      <p className="relative -translate-y-[12svh] px-6 text-center font-display text-3xl text-washi sm:text-5xl">{label}</p>
     </motion.div>
   );
 }

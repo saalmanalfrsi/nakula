@@ -20,7 +20,6 @@ export const COMMON = defineCopy({
     hide: "Hide",
     close: "Close",
     back: "Back",
-    privateScreen: "Private screen",
     round: (n: number) => `Round ${n}`,
     turn: (n: number) => `Turn ${n}`,
     time: "Time",
@@ -57,7 +56,6 @@ export const COMMON = defineCopy({
     hide: "Tutup",
     close: "Tutup",
     back: "Kembali",
-    privateScreen: "Layar rahasia",
     round: (n: number) => `Ronde ${n}`,
     turn: (n: number) => `Giliran ${n}`,
     time: "Waktu",
@@ -91,7 +89,6 @@ export const TIME = defineCopy({
     yesterday: "Yesterday",
     daysAgo: (n: number) => `${n} days ago`,
     locale: "en",
-    greeting: { night: "Still awake", morning: "Good morning", midday: "Good afternoon", afternoon: "Good afternoon", evening: "Good evening", fallback: "Welcome back" },
     duration: (m: number, s: number) => (m === 0 ? `${s}s` : `${m}m ${String(s).padStart(2, "0")}s`),
   },
   id: {
@@ -101,7 +98,6 @@ export const TIME = defineCopy({
     yesterday: "Kemarin",
     daysAgo: (n: number) => `${n} hari lalu`,
     locale: "id",
-    greeting: { night: "Masih begadang", morning: "Selamat pagi", midday: "Selamat siang", afternoon: "Selamat sore", evening: "Selamat malam", fallback: "Selamat datang" },
-    duration: (m: number, s: number) => (m === 0 ? `${s} dtk` : `${m}:${String(s).padStart(2, "0")}`),
+    duration: (m: number, s: number) => `${m}:${String(s).padStart(2, "0")}`,
   },
 });

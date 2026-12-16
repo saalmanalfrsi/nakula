@@ -9,11 +9,6 @@ export const TEAM_LABEL: Record<Team, string> = {
   blue: "Blue Team",
 };
 
-export const TEAM_SHORT: Record<Team, string> = {
-  red: "Red",
-  blue: "Blue",
-};
-
 export function otherTeam(team: Team): Team {
   return team === "red" ? "blue" : "red";
 }

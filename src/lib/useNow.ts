@@ -51,13 +51,3 @@ export function timeAgo(at: number, current: number, t: TimeCopy = TIME.en): str
   if (d < 7) return d === 1 ? t.yesterday : t.daysAgo(d);
   return new Date(at).toLocaleDateString(t.locale, { month: "short", day: "numeric" });
 }
-
-export type GreetingKey = keyof TimeCopy["greeting"];
-
-export function greetingFor(hour: number): GreetingKey {
-  if (hour < 4) return "night";
-  if (hour < 11) return "morning";
-  if (hour < 15) return "midday";
-  if (hour < 18) return "afternoon";
-  return "evening";
-}

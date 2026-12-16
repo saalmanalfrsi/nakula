@@ -1,328 +1,269 @@
 "use client";
 
-import { defineCopy, useCopy } from "@/lib/i18n";
 import type { GameId } from "@/lib/games/registry";
-import { Blossoms } from "./scene-parts";
+import { mulberry32 } from "@/lib/random";
+import { FAN } from "./fan";
+import { Conifers } from "./scene-parts";
 import { useUid } from "./useUid";
 
 /**
- * Original key art for each game, drawn in the same layered vector style as
- * the hero landscape. Portrait 3:4 frame.
+ * One painted panel per game, 400 by 800, composed around the middle so the
+ * same painting works as a tall door, a phone tile and a lobby picture. Each
+ * shows the thing you actually handle in that game.
  */
 
-const VB = "0 0 300 400";
+const SKIES: Record<GameId, [string, string, string, string]> = {
+  codebreakers: ["#1b1138", "#472a74", "#9a5795", "#e09aa5"],
+  cipher: ["#0b142e", "#1a3470", "#3f6fb0", "#93c0da"],
+  impostor: ["#1a0712", "#5a1530", "#b3323f", "#ee8f56"],
+  resonance: ["#1b1236", "#5a3474", "#bb6885", "#f6bd88"],
+};
 
-const LABELS = defineCopy({
-  en: {
-    codebreakers: "Codebreakers key art: fanned cards beneath a glowing fox mask",
-    cipher: "Cipher key art: an ink scroll with four numbered sigils",
-    impostor: "The Impostor key art: a row of masks, one hiding an oni",
-    resonance: "Resonance key art: a moon gate dial over the sea",
-  } as Record<GameId, string>,
-  id: {
-    codebreakers: "Ilustrasi Codebreakers: kartu berjajar di bawah topeng rubah bercahaya",
-    cipher: "Ilustrasi Cipher: gulungan tinta dengan empat simbol bernomor",
-    impostor: "Ilustrasi The Impostor: deretan topeng, salah satunya oni",
-    resonance: "Ilustrasi Resonance: dial gerbang bulan di atas laut",
-  },
-});
+const GROUND: Record<GameId, [string, string, string]> = {
+  codebreakers: ["#3a2160", "#22123f", "#0e081b"],
+  cipher: ["#1b3163", "#101c40", "#090d1f"],
+  impostor: ["#571a33", "#2c0d20", "#10050d"],
+  resonance: ["#4b2c66", "#2a173f", "#100818"],
+};
 
-function Frame({ children, art }: { children: React.ReactNode; art: GameId }) {
-  const label = useCopy(LABELS)[art];
+const DISPLAY = { fontFamily: "var(--font-display)" } as const;
+
+function Backdrop({ id, u }: { id: GameId; u: string }) {
+  const sky = SKIES[id];
+  const [hill, wood, ground] = GROUND[id];
   return (
-    <svg viewBox={VB} preserveAspectRatio="xMidYMid slice" className="h-full w-full" role="img" aria-label={label}>
-      {children}
-    </svg>
+    <>
+      <defs>
+        <linearGradient id={`${u}sky`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={sky[0]} />
+          <stop offset=".4" stopColor={sky[1]} />
+          <stop offset=".66" stopColor={sky[2]} />
+          <stop offset=".8" stopColor={sky[3]} />
+        </linearGradient>
+        <linearGradient id={`${u}ground`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={wood} />
+          <stop offset=".55" stopColor={ground} />
+        </linearGradient>
+      </defs>
+      <rect width="400" height="800" fill={`url(#${u}sky)`} />
+      <path d="M0 596C60 560 110 548 166 572C214 592 250 560 300 540C342 524 376 540 400 552V800H0Z" fill={hill} opacity=".6" />
+      <Conifers seed={id.length * 7} count={17} x0={-10} x1={410} baseAt={() => 652} minH={42} maxH={104} fill={wood} />
+      <path d="M0 646C90 632 160 652 240 642C310 634 360 646 400 640V800H0Z" fill={`url(#${u}ground)`} />
+    </>
   );
 }
 
-function CardShape({ x, y, w, h, rot, u, glow = false }: { x: number; y: number; w: number; h: number; rot: number; u: string; glow?: boolean }) {
+/** A wooden prayer plaque hung by its red cord. */
+function Plaque({ x, y, w, face, children, lag, far = false }: { x: number; y: number; w: number; face: string; children?: React.ReactNode; lag: number; far?: boolean }) {
+  const h = w * 0.76;
   return (
-    <g transform={`rotate(${rot} ${x + w / 2} ${y + h})`}>
-      <rect x={x} y={y} width={w} height={h} rx="8" fill={`url(#${u}card)`} stroke={glow ? "#F7D9A6" : "#C9A6E8"} strokeWidth={glow ? 2 : 1.2} />
-      <rect x={x} y={y} width={w} height={h} rx="8" fill="url(#nk-asanoha)" className="text-lavender" opacity="0.22" style={{ color: "#C6A7F2" }} />
-      <rect x={x + 6} y={y + 6} width={w - 12} height={h - 12} rx="5" fill="none" stroke="#E7C58A" strokeOpacity="0.55" />
-      <g transform={`translate(${x + w / 2 - 14} ${y + h / 2 - 14})`} style={{ color: "#E7C58A" }}>
-        <svg width="28" height="28" viewBox="0 0 100 100">
-          <use href="#nk-sigil" />
-        </svg>
-      </g>
+    <g className="art-swing" style={{ transformOrigin: `${x}px ${y - 260}px`, "--lag": `${lag}s` } as React.CSSProperties}>
+      <path d={`M${x - w * 0.13} ${y - 1400}V${y + h * 0.12}M${x + w * 0.13} ${y - 1400}V${y + h * 0.12}`} stroke={far ? "#7c2640" : "#d8475a"} strokeWidth={far ? 2 : 4} />
+      <path d={`M${x} ${y}L${x + w / 2} ${y + h * 0.22}V${y + h}H${x - w / 2}V${y + h * 0.22}Z`} fill={face} />
+      <path d={`M${x} ${y}L${x + w / 2} ${y + h * 0.22}V${y + h * 0.3}L${x} ${y + h * 0.08}L${x - w / 2} ${y + h * 0.3}V${y + h * 0.22}Z`} fill="#fff" opacity=".16" />
+      {children}
     </g>
   );
 }
 
-function CodebreakersArt() {
-  const u = useUid("cb");
+function Codebreakers({ u }: { u: string }) {
   return (
-    <Frame art="codebreakers">
+    <>
       <defs>
-        <linearGradient id={`${u}bg`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#1d1038" />
-          <stop offset="0.55" stopColor="#4a2a78" />
-          <stop offset="1" stopColor="#c27fb6" />
+        <linearGradient id={`${u}wood`} x1="0" y1="0" x2=".3" y2="1">
+          <stop offset="0" stopColor="#f6d8a8" />
+          <stop offset="1" stopColor="#d59f60" />
         </linearGradient>
-        <linearGradient id={`${u}card`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#4b2f7d" />
-          <stop offset="1" stopColor="#221440" />
+        <linearGradient id={`${u}woodFar`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#8a5a6c" />
+          <stop offset="1" stopColor="#643c5c" />
         </linearGradient>
-        <radialGradient id={`${u}glow`} cx="0.5" cy="0.5" r="0.5">
-          <stop offset="0" stopColor="#ffd6ea" stopOpacity="0.85" />
-          <stop offset="1" stopColor="#ffd6ea" stopOpacity="0" />
-        </radialGradient>
-        <radialGradient id={`${u}lamp`} cx="0.5" cy="0.5" r="0.5">
-          <stop offset="0" stopColor="#ffc37a" stopOpacity="0.7" />
-          <stop offset="1" stopColor="#ffc37a" stopOpacity="0" />
-        </radialGradient>
-        <radialGradient id={`${u}moon`} cx="0.4" cy="0.4" r="0.7">
-          <stop offset="0" stopColor="#fff7f6" />
-          <stop offset="1" stopColor="#f1bcd6" />
-        </radialGradient>
       </defs>
-      <rect width="300" height="400" fill={`url(#${u}bg)`} />
-      <circle cx="232" cy="78" r="34" fill={`url(#${u}moon)`} />
-      <circle cx="232" cy="78" r="80" fill={`url(#${u}glow)`} opacity="0.5" />
-      <path d="M0 300L40 270L80 286L130 248L170 276L220 240L260 268L300 250L300 400L0 400Z" fill="#7b55a8" opacity="0.65" />
-      <path d="M0 330L60 300L110 320L170 296L230 318L300 300L300 400L0 400Z" fill="#3a2466" />
-      <circle cx="150" cy="150" r="92" fill={`url(#${u}glow)`} opacity="0.55" />
-      <CardShape x={66} y={190} w={74} h={104} rot={-16} u={u} />
-      <CardShape x={160} y={190} w={74} h={104} rot={16} u={u} />
-      <CardShape x={113} y={176} w={74} h={110} rot={0} u={u} glow />
-      <g className="anim-float" style={{ transformBox: "fill-box", transformOrigin: "center" }}>
-        <svg x="104" y="74" width="92" height="92" viewBox="0 0 100 100">
-          <use href="#nk-kitsune" />
-        </svg>
-      </g>
-      <g>
-        <line x1="42" y1="0" x2="42" y2="60" stroke="#2b1b30" strokeWidth="1.5" />
-        <circle cx="42" cy="76" r="34" fill={`url(#${u}lamp)`} className="anim-flicker" />
-        <ellipse cx="42" cy="76" rx="11" ry="15" fill="#ffbe6e" />
-        <rect x="35" y="59" width="14" height="4" fill="#2b1b30" />
-        <rect x="35" y="89" width="14" height="4" fill="#2b1b30" />
-      </g>
-      <Blossoms seed={81} centers={[[280, 330], [300, 290], [10, 350]]} spread={26} perCluster={18} />
-    </Frame>
+      <Plaque far x={200} y={96} w={96} face={`url(#${u}woodFar)`} lag={-1} />
+      <Plaque far x={52} y={196} w={118} face="#3a4f92" lag={-2.4} />
+      <Plaque far x={348} y={178} w={118} face="#9d2f4a" lag={-3.1} />
+      <Plaque far x={40} y={520} w={118} face={`url(#${u}woodFar)`} lag={-0.6} />
+      <Plaque far x={362} y={506} w={118} face={`url(#${u}woodFar)`} lag={-4} />
+      <Plaque x={200} y={282} w={262} face={`url(#${u}wood)`} lag={0}>
+        <path d="M76 362C150 357 250 367 324 360M76 400C160 395 240 405 324 398M76 438C150 433 260 443 324 436M82 466C160 461 240 469 318 464" stroke="#9c6836" strokeOpacity=".28" strokeWidth="2" fill="none" />
+        <use href="#nk-kitsune" x="127" y="318" width="146" height="146" />
+      </Plaque>
+    </>
   );
 }
 
-function CipherArt() {
-  const u = useUid("ci");
-  const sigils = [
-    { x: 72, n: "1" },
-    { x: 124, n: "2" },
-    { x: 176, n: "3" },
-    { x: 228, n: "4" },
-  ];
+const DRUMS: { digits: number[]; y: number; lag: number }[] = [
+  { digits: [3, 1, 4, 2], y: 216, lag: 0 },
+  { digits: [1, 4, 2, 3], y: 350, lag: -2.2 },
+  { digits: [4, 2, 3, 1], y: 484, lag: -4.4 },
+];
+
+function Cipher({ u }: { u: string }) {
   return (
-    <Frame art="cipher">
+    <>
       <defs>
-        <linearGradient id={`${u}bg`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#0f1636" />
-          <stop offset="0.6" stopColor="#25306a" />
-          <stop offset="1" stopColor="#6c5fb0" />
+        <pattern id={`${u}inlay`} width="60" height="103.9" patternUnits="userSpaceOnUse" x="80">
+          <rect width="60" height="103.9" fill="#a5633a" />
+          <path d="M0 0H60L30 51.95Z" fill="#7a3d22" />
+          <path d="M30 51.95L60 103.9H0Z" fill="#dba76a" />
+          <path d="M0 0L30 51.95L0 103.9Z" fill="#c58446" />
+        </pattern>
+        <linearGradient id={`${u}shade`} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#1a0a10" stopOpacity=".6" />
+          <stop offset=".2" stopColor="#1a0a10" stopOpacity="0" />
+          <stop offset=".8" stopColor="#1a0a10" stopOpacity="0" />
+          <stop offset="1" stopColor="#1a0a10" stopOpacity=".7" />
         </linearGradient>
-        <linearGradient id={`${u}paper`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#f6ead6" />
-          <stop offset="1" stopColor="#dcc7a6" />
+        <linearGradient id={`${u}drum`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#8d6b49" />
+          <stop offset=".3" stopColor="#fbf0dc" />
+          <stop offset=".7" stopColor="#fbf0dc" />
+          <stop offset="1" stopColor="#8d6b49" />
         </linearGradient>
-        <radialGradient id={`${u}glow`} cx="0.5" cy="0.5" r="0.5">
-          <stop offset="0" stopColor="#9cc8ff" stopOpacity="0.8" />
-          <stop offset="1" stopColor="#9cc8ff" stopOpacity="0" />
-        </radialGradient>
+        {DRUMS.map((d, i) => (
+          <clipPath key={i} id={`${u}w${i}`}>
+            <rect x="134" y={d.y + 8} width="132" height="100" />
+          </clipPath>
+        ))}
       </defs>
-      <rect width="300" height="400" fill={`url(#${u}bg)`} />
-      <path d="M236 52A30 30 0 1 0 262 94A24 24 0 1 1 236 52Z" fill="#e8f1ff" />
-      <path d="M0 270L50 220L90 250L140 196L190 240L240 206L300 246L300 400L0 400Z" fill="#3b3f86" opacity="0.8" />
-      <path d="M0 310L70 270L130 296L200 262L260 290L300 276L300 400L0 400Z" fill="#1b2250" />
-      <circle cx="150" cy="176" r="110" fill={`url(#${u}glow)`} opacity="0.35" />
-      <rect x="30" y="140" width="240" height="78" rx="4" fill={`url(#${u}paper)`} />
-      <rect x="22" y="134" width="14" height="90" rx="6" fill="#7a3e3e" />
-      <rect x="264" y="134" width="14" height="90" rx="6" fill="#7a3e3e" />
-      <circle cx="29" cy="132" r="5" fill="#e7c58a" />
-      <circle cx="271" cy="132" r="5" fill="#e7c58a" />
-      <circle cx="29" cy="226" r="5" fill="#e7c58a" />
-      <circle cx="271" cy="226" r="5" fill="#e7c58a" />
-      {sigils.map((s) => (
-        <g key={s.n}>
-          <circle cx={s.x} cy="179" r="20" fill="none" stroke="#1c2350" strokeWidth="2.2" />
-          <circle cx={s.x} cy="179" r="15" fill="none" stroke="#b0463f" strokeWidth="1" strokeDasharray="3 3" />
-          <text x={s.x} y="186" textAnchor="middle" fontSize="20" fill="#1c2350" style={{ fontFamily: "var(--font-cinzel)", fontWeight: 700 }}>
-            {s.n}
-          </text>
+      <rect x="80" y="-20" width="240" height="700" fill={`url(#${u}inlay)`} />
+      <rect x="80" y="-20" width="240" height="700" fill={`url(#${u}shade)`} />
+      <path d="M80 -20V680M320 -20V680" stroke="#2b140c" strokeWidth="9" />
+      <path d="M62 676H338V700H62Z" fill="#2b140c" />
+      {DRUMS.map((d, i) => (
+        <g key={i}>
+          <rect x="124" y={d.y - 2} width="152" height="120" fill="#2b140c" />
+          <rect x="134" y={d.y + 8} width="132" height="100" fill={`url(#${u}drum)`} />
+          <g clipPath={`url(#${u}w${i})`}>
+            <g className="art-roll" style={{ "--lag": `${d.lag}s` } as React.CSSProperties}>
+              {[...d.digits, d.digits[0]].map((n, k) => (
+                <text key={k} x="200" y={d.y + 88 + k * 100} textAnchor="middle" fontSize="86" fill="#2a1438" style={DISPLAY}>
+                  {n}
+                </text>
+              ))}
+            </g>
+          </g>
         </g>
       ))}
-      <g transform="translate(150 300)">
-        {["3", "1", "4"].map((d, i) => (
-          <g key={i} transform={`translate(${(i - 1) * 52} 0)`}>
-            <rect x="-20" y="-24" width="40" height="48" rx="8" fill="#141a40" stroke="#9cc8ff" strokeOpacity="0.8" />
-            <text y="10" textAnchor="middle" fontSize="26" fill="#d9ebff" style={{ fontFamily: "var(--font-cinzel)", fontWeight: 700 }}>
-              {d}
-            </text>
-          </g>
+    </>
+  );
+}
+
+function Impostor({ u }: { u: string }) {
+  return (
+    <>
+      <defs>
+        <clipPath id={`${u}l`}>
+          <rect x="0" y="180" width="200" height="460" />
+        </clipPath>
+        <clipPath id={`${u}r`}>
+          <rect x="200" y="180" width="200" height="460" />
+        </clipPath>
+      </defs>
+      <circle cx="200" cy="392" r="186" fill="#f3c27c" opacity=".16" />
+      <circle cx="200" cy="392" r="158" fill="#f0a05c" opacity=".3" />
+      <path d="M200 226L207 392L200 556L193 392Z" fill="#fff0c4" className="art-seam" />
+      <g className="art-part-l">
+        <path d="M120 -20V330" stroke="#1a0712" strokeWidth="4" />
+        <g clipPath={`url(#${u}l)`}>
+          <use href="#nk-mask" x="30" y="222" width="340" height="340" />
+        </g>
+      </g>
+      <g className="art-part-r">
+        <path d="M280 -20V330" stroke="#1a0712" strokeWidth="4" />
+        <g clipPath={`url(#${u}r)`}>
+          <use href="#nk-oni" x="0" y="158" width="400" height="400" />
+        </g>
+      </g>
+    </>
+  );
+}
+
+const CX = 200;
+const CY = 452;
+
+function fanBlade(i: number, r0: number, r1: number) {
+  const a0 = Math.PI - (i / FAN.length) * Math.PI;
+  const a1 = Math.PI - ((i + 1) / FAN.length) * Math.PI;
+  const at = (a: number, r: number) => `${(CX + Math.cos(a) * r).toFixed(1)} ${(CY - Math.sin(a) * r).toFixed(1)}`;
+  return `M${at(a0, r0)}L${at(a0, r1)}L${at((a0 + a1) / 2, r1 + 7)}L${at(a1, r1)}L${at(a1, r0)}Z`;
+}
+
+function Resonance({ u }: { u: string }) {
+  const rng = mulberry32(12);
+  const glints = Array.from({ length: 16 }, () => {
+    const y = 474 + rng() * 170;
+    const w = 24 + rng() * 90;
+    return { x: 200 - w / 2 + (rng() - 0.5) * (380 - w), y, w };
+  });
+  const fan = (
+    <>
+      {FAN.map((c, i) => (
+        <path key={c} d={fanBlade(i, 44, 176)} fill={c} stroke="#1b1236" strokeWidth="2.5" strokeLinejoin="round" />
+      ))}
+      <path d={`M${CX - 44} ${CY}A44 44 0 0 1 ${CX + 44} ${CY}Z`} fill="#1b1236" />
+    </>
+  );
+  return (
+    <>
+      <defs>
+        <linearGradient id={`${u}sea`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#d98a86" />
+          <stop offset=".3" stopColor="#7d4a7d" />
+          <stop offset="1" stopColor="#100818" />
+        </linearGradient>
+        <linearGradient id={`${u}fade`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fff" stopOpacity=".5" />
+          <stop offset="1" stopColor="#fff" stopOpacity="0" />
+        </linearGradient>
+        <mask id={`${u}m`}>
+          <rect y={CY} width="400" height="180" fill={`url(#${u}fade)`} />
+        </mask>
+      </defs>
+      <rect y={CY} width="400" height={800 - CY} fill={`url(#${u}sea)`} />
+      <g mask={`url(#${u}m)`}>
+        <g transform={`matrix(1 0 0 -1 0 ${CY * 2})`}>{fan}</g>
+      </g>
+      <g fill="#ffe2c4">
+        {glints.map((g, i) => (
+          <rect
+            key={i}
+            className="anim-shimmer"
+            x={g.x.toFixed(1)}
+            y={g.y.toFixed(1)}
+            width={g.w.toFixed(1)}
+            height="2.4"
+            rx="1.2"
+            opacity=".4"
+            style={{ "--dur": `${3 + (i % 4)}s`, "--delay": `${-i * 0.7}s` } as React.CSSProperties}
+          />
         ))}
       </g>
-      <path d="M58 360C90 350 120 368 150 356C180 344 214 360 250 350" stroke="#9cc8ff" strokeOpacity="0.5" strokeWidth="2" fill="none" />
-      <g transform="rotate(-32 236 352)">
-        <rect x="200" y="348" width="70" height="7" rx="3" fill="#7a3e3e" />
-        <path d="M270 348L292 351.5L270 355Z" fill="#0b0f26" />
+      {fan}
+      <g className="art-needle" style={{ transformOrigin: `${CX}px ${CY}px` }}>
+        <path d={`M${CX - 4.5} ${CY}L${CX - 2} ${CY - 190}H${CX + 2}L${CX + 4.5} ${CY}Z`} fill="#fff3dc" />
+        <circle cx={CX} cy={CY - 190} r="9" fill="#fff3dc" />
       </g>
-    </Frame>
+      <circle cx={CX} cy={CY} r="15" fill="#fff3dc" />
+      <circle cx={CX} cy={CY} r="6" fill="#1b1236" />
+    </>
   );
 }
 
-function Mask({ x, y, s = 1, oni = false }: { x: number; y: number; s?: number; oni?: boolean }) {
-  if (oni) {
-    return (
-      <svg x={x - 34 * s} y={y - 40 * s} width={68 * s} height={80 * s} viewBox="0 0 100 100">
-        <use href="#nk-oni" />
-      </svg>
-    );
-  }
+const PAINTINGS: Record<GameId, (p: { u: string }) => React.ReactNode> = {
+  codebreakers: Codebreakers,
+  cipher: Cipher,
+  impostor: Impostor,
+  resonance: Resonance,
+};
+
+export function GameArt({ id, className = "h-full w-full" }: { id: GameId; className?: string }) {
+  const u = useUid("ga");
+  const Painting = PAINTINGS[id];
   return (
-    <g transform={`translate(${x} ${y}) scale(${s})`}>
-      <path d="M0 -34C20 -34 28 -16 28 2C28 24 16 38 0 38C-16 38 -28 24 -28 2C-28 -16 -20 -34 0 -34Z" fill="#f6eee8" />
-      <path d="M0 -34C20 -34 28 -16 28 2C28 24 16 38 0 38C10 30 18 18 18 2C18 -16 12 -30 0 -34Z" fill="#e2d3cc" />
-      <path d="M-17 -2Q-11 -8 -5 -2Q-11 1 -17 -2ZM17 -2Q11 -8 5 -2Q11 1 17 -2Z" fill="#2a1530" />
-      <path d="M-20 -12Q-11 -18 -3 -12M20 -12Q11 -18 3 -12" stroke="#2a1530" strokeWidth="1.6" fill="none" />
-      <path d="M-7 22Q0 26 7 22" stroke="#b0463f" strokeWidth="2.4" fill="none" strokeLinecap="round" />
-      <circle cx="-14" cy="10" r="4" fill="#f1a7bf" opacity="0.6" />
-      <circle cx="14" cy="10" r="4" fill="#f1a7bf" opacity="0.6" />
-    </g>
+    <svg viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice" className={`game-art ${className}`} aria-hidden>
+      <Backdrop id={id} u={u} />
+      <Painting u={u} />
+    </svg>
   );
-}
-
-function ImpostorArt() {
-  const u = useUid("im");
-  return (
-    <Frame art="impostor">
-      <defs>
-        <linearGradient id={`${u}bg`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#170a1f" />
-          <stop offset="0.7" stopColor="#4a1838" />
-          <stop offset="1" stopColor="#8a3150" />
-        </linearGradient>
-        <linearGradient id={`${u}beam`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#ffe0ea" stopOpacity="0.4" />
-          <stop offset="1" stopColor="#ffe0ea" stopOpacity="0" />
-        </linearGradient>
-        <radialGradient id={`${u}ember`} cx="0.5" cy="0.5" r="0.5">
-          <stop offset="0" stopColor="#ff8a4c" stopOpacity="0.7" />
-          <stop offset="1" stopColor="#ff8a4c" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <rect width="300" height="400" fill={`url(#${u}bg)`} />
-      <path d="M0 0L0 400L26 400C40 260 30 120 50 0Z" fill="#6b1d36" />
-      <path d="M300 0L300 400L274 400C260 260 270 120 250 0Z" fill="#6b1d36" />
-      <path d="M50 0C40 120 50 260 26 400" stroke="#8f2a48" strokeWidth="3" fill="none" />
-      <path d="M250 0C260 120 250 260 274 400" stroke="#8f2a48" strokeWidth="3" fill="none" />
-      <path d="M0 0Q150 46 300 0L300 26Q150 70 0 26Z" fill="#8f2a48" />
-      <path d="M110 0L60 400L240 400L190 0Z" fill={`url(#${u}beam)`} className="anim-glow" />
-      <ellipse cx="150" cy="352" rx="130" ry="22" fill="#2a0c1c" opacity="0.8" />
-      <Mask x={70} y={210} s={0.78} />
-      <Mask x={230} y={210} s={0.78} />
-      <circle cx="150" cy="186" r="62" fill={`url(#${u}ember)`} className="anim-flicker" />
-      <Mask x={150} y={188} s={1.25} oni />
-      <Mask x={110} y={288} s={0.62} />
-      <Mask x={190} y={288} s={0.62} />
-      <g fill="#ff8a4c">
-        <circle cx="62" cy="120" r="1.5" className="anim-twinkle" />
-        <circle cx="244" cy="140" r="1.5" className="anim-twinkle" />
-        <circle cx="200" cy="90" r="1" className="anim-twinkle" />
-      </g>
-    </Frame>
-  );
-}
-
-function ResonanceArt() {
-  const u = useUid("rs");
-  const bands = [
-    { a0: -16, a1: -8, c: "#E7C58A" },
-    { a0: -8, a1: -3, c: "#F2A3C8" },
-    { a0: -3, a1: 3, c: "#FFF1D9" },
-    { a0: 3, a1: 8, c: "#F2A3C8" },
-    { a0: 8, a1: 16, c: "#E7C58A" },
-  ];
-  const cx = 150;
-  const cy = 236;
-  const R = 112;
-  const center = 18; // target angle offset in degrees from vertical
-  const wedge = (a0: number, a1: number) => {
-    const t0 = ((a0 + center - 90) * Math.PI) / 180;
-    const t1 = ((a1 + center - 90) * Math.PI) / 180;
-    return `M${cx} ${cy}L${(cx + R * Math.cos(t0)).toFixed(1)} ${(cy + R * Math.sin(t0)).toFixed(1)}A${R} ${R} 0 0 1 ${(cx + R * Math.cos(t1)).toFixed(1)} ${(cy + R * Math.sin(t1)).toFixed(1)}Z`;
-  };
-  return (
-    <Frame art="resonance">
-      <defs>
-        <linearGradient id={`${u}bg`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#1c1033" />
-          <stop offset="0.6" stopColor="#5a3570" />
-          <stop offset="1" stopColor="#d79a7e" />
-        </linearGradient>
-        <linearGradient id={`${u}dial`} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#3a2466" />
-          <stop offset="1" stopColor="#5b3b8f" />
-        </linearGradient>
-        <radialGradient id={`${u}glow`} cx="0.5" cy="0.5" r="0.5">
-          <stop offset="0" stopColor="#ffe2a8" stopOpacity="0.7" />
-          <stop offset="1" stopColor="#ffe2a8" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <rect width="300" height="400" fill={`url(#${u}bg)`} />
-      <circle cx={cx} cy={cy - 30} r="150" fill={`url(#${u}glow)`} opacity="0.45" />
-      <path d={`M${cx - R - 14} ${cy}A${R + 14} ${R + 14} 0 0 1 ${cx + R + 14} ${cy}`} fill="none" stroke="#E7C58A" strokeWidth="3" />
-      <path d={`M${cx - R} ${cy}A${R} ${R} 0 0 1 ${cx + R} ${cy}Z`} fill={`url(#${u}dial)`} />
-      {bands.map((b, i) => (
-        <path key={i} d={wedge(b.a0, b.a1)} fill={b.c} opacity="0.9" />
-      ))}
-      {Array.from({ length: 19 }, (_, i) => {
-        const t = ((i * 10 - 180) * Math.PI) / 180;
-        return (
-          <line
-            key={i}
-            x1={(cx + (R - 8) * Math.cos(t)).toFixed(1)}
-            y1={(cy + (R - 8) * Math.sin(t)).toFixed(1)}
-            x2={(cx + R * Math.cos(t)).toFixed(1)}
-            y2={(cy + R * Math.sin(t)).toFixed(1)}
-            stroke="#F7F1FA"
-            strokeOpacity="0.5"
-          />
-        );
-      })}
-      <g transform={`rotate(${center - 4} ${cx} ${cy})`}>
-        <path d={`M${cx - 4} ${cy}L${cx} ${cy - R + 6}L${cx + 4} ${cy}Z`} fill="#F7F1FA" />
-      </g>
-      <circle cx={cx} cy={cy} r="12" fill="#E7C58A" />
-      <circle cx={cx} cy={cy} r="5" fill="#3a2466" />
-      <rect x="0" y={cy} width="300" height={400 - cy} fill="#2c1d52" />
-      {Array.from({ length: 6 }, (_, row) =>
-        Array.from({ length: 9 }, (_, col) => {
-          const x = col * 40 - (row % 2 ? 20 : 0);
-          const y = cy + 18 + row * 22;
-          return (
-            <g key={`${row}-${col}`} fill="none" stroke="#7d64b8" strokeOpacity={0.55 - row * 0.06}>
-              <path d={`M${x - 20} ${y}A20 20 0 0 1 ${x + 20} ${y}`} />
-              <path d={`M${x - 13} ${y}A13 13 0 0 1 ${x + 13} ${y}`} />
-              <path d={`M${x - 6} ${y}A6 6 0 0 1 ${x + 6} ${y}`} />
-            </g>
-          );
-        }),
-      )}
-      <circle cx="58" cy="70" r="2" fill="#fff" className="anim-twinkle" />
-      <circle cx="252" cy="54" r="1.5" fill="#fff" className="anim-twinkle" />
-      <circle cx="230" cy="110" r="1.2" fill="#fff" className="anim-twinkle" />
-    </Frame>
-  );
-}
-
-export function GameArt({ id }: { id: GameId }) {
-  switch (id) {
-    case "codebreakers":
-      return <CodebreakersArt />;
-    case "cipher":
-      return <CipherArt />;
-    case "impostor":
-      return <ImpostorArt />;
-    case "resonance":
-      return <ResonanceArt />;
-  }
 }

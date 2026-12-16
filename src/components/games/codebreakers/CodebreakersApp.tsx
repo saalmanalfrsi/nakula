@@ -40,21 +40,18 @@ import type { Flash } from "./CodeCard";
 import { GuessView, type PublicView } from "./GuessView";
 import { Lobby, type CbLobbyState } from "./Lobby";
 import { Results } from "./Results";
-import { RoleReveal } from "./RoleReveal";
 import { SpymasterView } from "./SpymasterView";
 
 const COPY = defineCopy({
   en: {
     dealing: "Shuffling the deck",
-    eyebrow: (turn: number, team: string) => `Turn ${turn} · ${team} Spymaster`,
-    onlyYou: (name: string) => `Only ${name} looks at the next screen.`,
+    note: (turn: number, team: string) => `Turn ${turn}, ${team} Spymaster`,
     hold: "Hold to open the key",
     nextSpy: "the next Spymaster",
   },
   id: {
     dealing: "Mengocok kartu",
-    eyebrow: (turn: number, team: string) => `Giliran ${turn} · Spymaster ${team}`,
-    onlyYou: (name: string) => `Hanya ${name} yang boleh melihat layar berikutnya.`,
+    note: (turn: number, team: string) => `Giliran ${turn}, Spymaster ${team}`,
     hold: "Tahan untuk membuka kunci",
     nextSpy: "Spymaster berikutnya",
   },
@@ -204,7 +201,7 @@ export function CodebreakersApp() {
   };
 
   let tint: "neutral" | "red" | "blue" = "neutral";
-  if (state && phase !== "roles") tint = state.phase.kind === "over" ? state.phase.winner : state.currentTeam;
+  if (state) tint = state.phase.kind === "over" ? state.phase.winner : state.currentTeam;
 
   let view: PublicView | null = null;
   if (state && (phase === "guessing" || phase === "turnEnd" || (phase === "over" && finale === state.id))) {
@@ -241,16 +238,6 @@ export function CodebreakersApp() {
   } else if (!state) {
     screenKey = "lobby";
     screen = <Lobby lobby={lobby} onChange={setLobby} onStart={() => launch(lobby.players, lobby.settings)} />;
-  } else if (state.phase.kind === "roles") {
-    screenKey = `roles-${state.id}`;
-    screen = (
-      <RoleReveal
-        players={state.players}
-        seen={state.rolesSeen}
-        onSeen={(id) => dispatch({ type: "markRoleSeen", playerId: id })}
-        onDone={() => dispatch({ type: "finishRoles" })}
-      />
-    );
   } else if (state.phase.kind === "handoff") {
     const team = state.currentTeam;
     const spy = spymasterOf(state, team);
@@ -260,19 +247,15 @@ export function CodebreakersApp() {
       <PassScreen
         name={spy?.name ?? "Spymaster"}
         team={team}
-        eyebrow={t.eyebrow(state.turn, c.teamShort[team])}
-        message={t.onlyYou(spy?.name ?? "Spymaster")}
+        note={t.note(state.turn, c.teamShort[team])}
         holdLabel={t.hold}
         onReveal={() => dispatch({ type: "openKey" })}
         footer={
-          <div className="flex items-center justify-center gap-6 text-sm">
+          <div className="flex items-center justify-center gap-8 font-bold">
             {TEAMS.map((side) => (
-              <span key={side} className={`flex items-center gap-2 ${side === "red" ? "text-red-team" : "text-blue-team"}`}>
-                <svg viewBox="0 0 100 100" className="h-6 w-6" aria-hidden>
-                  <use href={side === "red" ? "#nk-kitsune" : "#nk-wave"} />
-                </svg>
-                <span className="font-display text-lg text-ivory">{remaining(state, side)}</span>
-                <span className="text-haze">{c.left}</span>
+              <span key={side} className={`flex items-baseline gap-2 ${side === "red" ? "text-red-team" : "text-blue-team"}`}>
+                <span>{c.teamShort[side]}</span>
+                <span className="font-display text-2xl text-washi">{remaining(state, side)}</span>
               </span>
             ))}
           </div>
@@ -288,6 +271,8 @@ export function CodebreakersApp() {
         state={state}
         onClue={(word, count) => dispatch({ type: "giveClue", word, count })}
         onHide={() => dispatch({ type: "closeKey" })}
+        onTick={onTick}
+        onMoreTime={() => dispatch({ type: "addClueTime" })}
       />
     );
   } else if (view) {

@@ -1,0 +1,204 @@
+@layer components {
+/* ───────────── Winners: carp streamers at dawn ───────────── */
+
+.carp-sky {
+  position: relative;
+  min-height: 100svh;
+  overflow: clip;
+  background: linear-gradient(#2a1c5a, #6b3f86 34%, #c56a86 62%, #f3a979 82%, #ffd49a);
+}
+.carp-hills {
+  position: absolute;
+  inset: auto 0 0;
+  height: 20rem;
+  background: linear-gradient(transparent 70%, #0d0819);
+}
+.carp-hills > span {
+  position: absolute;
+  inset: auto 0 0;
+  height: 15rem;
+  background-repeat: repeat-x;
+  background-size: auto 100%;
+}
+.carp-hills > span + span {
+  height: 9rem;
+  filter: brightness(0.62);
+}
+.carp-yard {
+  position: relative;
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: 6.6rem 1.25rem 13rem;
+}
+.mast-yard {
+  position: relative;
+  margin-top: 4.6rem;
+  min-height: 46svh;
+}
+.mast {
+  position: absolute;
+  left: 8px;
+  top: -2.2rem;
+  bottom: -14rem;
+  width: 9px;
+  border-radius: 5px 5px 0 0;
+  background: linear-gradient(90deg, #f1dcc0, #a9744a 55%, #5b3320);
+}
+.mast-wheel {
+  position: absolute;
+  left: 50%;
+  top: -1.5rem;
+  width: 3.3rem;
+  height: 3.3rem;
+  margin-left: -1.65rem;
+  animation: spin-slow 9s linear infinite;
+}
+.mast-yard ol {
+  position: relative;
+  padding-left: 44px;
+}
+.carp {
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 12px 12px rgb(40 12 48 / 0.28));
+}
+@media (min-width: 1024px) {
+  .mast-wheel {
+    top: -2.1rem;
+    width: 4.6rem;
+    height: 4.6rem;
+    margin-left: -2.3rem;
+  }
+  .carp-yard {
+    display: grid;
+    grid-template-columns: minmax(0, 0.62fr) minmax(0, 1fr);
+    gap: 3rem;
+    padding: 9rem 2.5rem 15rem;
+  }
+  .carp-head {
+    position: sticky;
+    top: 9rem;
+    align-self: start;
+  }
+  .mast-yard {
+    margin-top: 2.2rem;
+    min-height: 60svh;
+  }
+}
+
+/* ───────────── About: a letter on a long scroll ───────────── */
+
+.letter-room {
+  position: relative;
+  overflow: clip;
+  padding: 7rem 1.1rem 8rem;
+  background: linear-gradient(#2c1a57, #1d1140 45%, #0d0819);
+}
+.letter {
+  position: relative;
+  max-width: 45rem;
+  margin: 0 auto;
+}
+.letter .kake-rod {
+  height: 18px;
+  margin-inline: -12px;
+  background:
+    linear-gradient(90deg, #e0b25f 10px, transparent 10px calc(100% - 10px), #e0b25f calc(100% - 10px)),
+    linear-gradient(#a86a3e, #57301c 60%, #3a1d12);
+}
+.letter-paper {
+  padding: clamp(4.2rem, 10vw, 6.5rem) clamp(1.35rem, 7vw, 4.5rem);
+  color: var(--color-sumi);
+  background:
+    linear-gradient(#e0b25f, #e0b25f) 0 2.6rem / 100% 3px no-repeat,
+    linear-gradient(#e0b25f, #e0b25f) 0 calc(100% - 2.6rem) / 100% 3px no-repeat,
+    linear-gradient(#8e2036 2.6rem, #f8eedd 2.6rem calc(100% - 2.6rem), #8e2036 calc(100% - 2.6rem));
+}
+.letter-paper p {
+  font-size: clamp(1.1rem, 2.4vw, 1.3rem);
+  line-height: 1.75;
+}
+.letter-paper h2 {
+  margin-top: 3.2rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.8rem, 5vw, 2.6rem);
+  line-height: 1.1;
+  color: #a12a3f;
+}
+
+/* Two sliding panels over a secret, for trying the hold. */
+.peek {
+  position: relative;
+  height: clamp(12rem, 40vw, 16rem);
+  margin-bottom: 1.1rem;
+  overflow: hidden;
+  background: radial-gradient(60% 70% at 50% 60%, #6b2a3c, #24101f);
+  border: 8px solid #3a1d12;
+}
+.peek-panel {
+  position: absolute;
+  inset: 0 50% 0 0;
+  background:
+    linear-gradient(90deg, transparent calc(100% - 6px), #3a1d12 0),
+    repeating-linear-gradient(90deg, transparent 0 calc(25% - 2px), rgb(58 29 18 / 0.75) calc(25% - 2px) 25%),
+    repeating-linear-gradient(transparent 0 calc(33.33% - 2px), rgb(58 29 18 / 0.75) calc(33.33% - 2px) 33.33%),
+    linear-gradient(#fff6e2, #f3dcae);
+  transition: transform 0.55s var(--ease-silk);
+}
+.peek-panel + .peek-panel {
+  inset: 0 0 0 50%;
+  transform: scaleX(-1);
+}
+.peek[data-open="true"] .peek-panel {
+  transform: translateX(-88%);
+}
+.peek[data-open="true"] .peek-panel + .peek-panel {
+  transform: translateX(88%) scaleX(-1);
+}
+
+/* ───────────── Lost page ───────────── */
+
+.lost {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100svh;
+  padding: 2rem 1.5rem 30svh;
+  overflow: hidden;
+  text-align: center;
+  background: linear-gradient(#171033, #33205e 55%, #5d3a78 74%);
+}
+.lost-ground {
+  position: absolute;
+  inset: auto 0 0;
+  height: 26svh;
+  background-size: auto 100%;
+  background-repeat: repeat-x;
+}
+.lost-mist {
+  position: absolute;
+  left: -20%;
+  width: 140%;
+  height: 22svh;
+  background: radial-gradient(50% 50% at 50% 50%, rgb(230 214 246 / 0.34), transparent);
+  animation: mist-drift 16s ease-in-out infinite alternate;
+}
+.lost-fox {
+  position: absolute;
+  bottom: 17svh;
+  left: 50%;
+  width: min(54vw, 270px);
+  transform: translateX(-50%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-motion="full"]) :is(.mast-wheel, .lost-mist) {
+    animation: none;
+  }
+}
+html[data-motion="reduced"] :is(.mast-wheel, .lost-mist) {
+  animation: none;
+}
+}

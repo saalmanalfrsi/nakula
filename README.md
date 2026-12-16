@@ -52,7 +52,7 @@ npm run check      # all of the above
 ```
 src/
   app/
-    (site)/            Landing, dashboard (/play), games, leaderboard, about
+    (site)/            Landing, play (doors, history, settings), winners, about
     play/<game>/       One route per game, full screen
     icon.svg, favicon.ico, apple-icon.png, opengraph-image.png, manifest.ts
   components/
@@ -60,7 +60,7 @@ src/
     brand/             NAKULA wordmark and monogram paths
     game/              Shared game UI: shell, lobby frame, pass screen, roster, results
     games/<game>/      Screens for each game
-    landing/ site/ dashboard/ games-ui/ leaderboard/ about/
+    landing/ valley/ site/ dashboard/ leaderboard/ about/
     ui/                Glass buttons, controls, modal, hold button
   lib/
     games/<game>/      Pure game engines (reducers with injected randomness)
@@ -71,7 +71,7 @@ src/
 ## Adding a game
 
 1. Write a pure engine in `src/lib/games/<id>/engine.ts`: state type, `create` function, reducer, a `sanitize` function for restored sessions and a public projection that strips secrets. Add tests next to the other engine tests.
-2. Register the game in `src/lib/games/registry.ts` (id, title, rules, players, accent).
+2. Register the game in `src/lib/games/registry.ts` (id, title, tagline, rules, players).
 3. Build the screens in `src/components/games/<id>/` with `GameShell`, `LobbyFrame`, `PassScreen`, `useGameSession` and `ResultsHero`.
 4. Add the route `src/app/play/<id>/page.tsx` and key art in `src/components/art/GameArt.tsx`.
 5. Call `recordGame` once when the game ends so the dashboard and leaderboard update.

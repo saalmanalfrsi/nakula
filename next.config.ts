@@ -1,9 +1,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  // The old library page now lives on the play page.
+  async redirects() {
+    return [{ source: "/games", destination: "/play", permanent: true }];
+  },
   turbopack: {
     rules: {
       "*.css": {

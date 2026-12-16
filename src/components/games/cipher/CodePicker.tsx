@@ -1,107 +1,62 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
-import { Delete } from "lucide-react";
 import { defineCopy, useCopy } from "@/lib/i18n";
 import { playSound } from "@/lib/sound";
 import { haptic } from "@/lib/settings";
+import { Drum } from "./Drum";
 
 const COPY = defineCopy({
   en: {
-    clueSlot: (n: number, clue: string, d: string) => `Clue ${n}, ${clue}: ${d}`,
-    slot: (n: number, d: string) => `Slot ${n}: ${d}`,
+    wheel: (n: number, clue: string, d: string) => `Wheel ${n}, ${clue}: ${d}`,
     empty: "empty",
     digit: (d: number) => `Digit ${d}`,
-    clear: "Clear code",
+    clear: "Clear",
   },
   id: {
-    clueSlot: (n: number, clue: string, d: string) => `Petunjuk ${n}, ${clue}: ${d}`,
-    slot: (n: number, d: string) => `Slot ${n}: ${d}`,
+    wheel: (n: number, clue: string, d: string) => `Roda ${n}, ${clue}: ${d}`,
     empty: "kosong",
     digit: (d: number) => `Angka ${d}`,
-    clear: "Hapus kode",
+    clear: "Hapus",
   },
 });
 
 /**
- * Pick a three digit code from 1 to 4 without repeats. Tapping a digit fills
- * the next slot; tapping a filled slot clears it.
+ * Pick a three digit code from 1 to 4 without repeats, on a lock with one
+ * wheel under each clue. A digit rolls the next free wheel; tapping a set
+ * wheel frees it again.
  */
-export function CodePicker({
-  value,
-  onChange,
-  clues,
-  tone = "neutral",
-}: {
-  value: (number | null)[];
-  onChange: (next: (number | null)[]) => void;
-  clues?: string[];
-  tone?: "red" | "blue" | "neutral";
-}) {
+export function CodePicker({ value, onChange, clues }: { value: (number | null)[]; onChange: (next: (number | null)[]) => void; clues: string[] }) {
   const t = useCopy(COPY);
   const used = new Set(value.filter((d): d is number => d != null));
-  const accent =
-    tone === "red" ? "border-red-team/70 bg-red-team/20" : tone === "blue" ? "border-blue-team/70 bg-blue-team/20" : "border-gold/60 bg-gold/15";
+  const full = !value.some((v) => v == null);
 
   const put = (d: number) => {
-    if (used.has(d)) return;
     const slot = value.findIndex((v) => v == null);
-    if (slot < 0) return;
+    if (used.has(d) || slot < 0) return;
     playSound("select");
     haptic(6);
-    const next = value.slice();
-    next[slot] = d;
-    onChange(next);
+    onChange(value.map((v, i) => (i === slot ? d : v)));
   };
 
   const clear = (slot: number) => {
     if (value[slot] == null) return;
     playSound("tap");
-    const next = value.slice();
-    next[slot] = null;
-    onChange(next);
+    onChange(value.map((v, i) => (i === slot ? null : v)));
   };
 
   return (
-    <div data-tour="picker">
-      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+    <div>
+      <div data-tour="clues" className="grid grid-cols-3 gap-2 sm:gap-4">
         {value.map((d, i) => (
-          <button
-            key={i}
-            type="button"
-            onClick={() => clear(i)}
-            aria-label={clues ? t.clueSlot(i + 1, clues[i], String(d ?? t.empty)) : t.slot(i + 1, String(d ?? t.empty))}
-            className={`relative flex flex-col items-center justify-center gap-1 rounded-2xl border-2 px-2 py-3 transition-colors duration-300 ${
-              d != null ? accent : "border-dashed border-lavender/25 bg-ink/40"
-            }`}
-          >
-            {clues && <span className="w-full truncate text-center text-xs text-haze sm:text-sm">{clues[i]}</span>}
-            <span className="relative flex h-12 items-center justify-center">
-              <AnimatePresence mode="popLayout">
-                <motion.span
-                  key={d ?? "empty"}
-                  initial={{ y: 16, opacity: 0, rotateX: -80 }}
-                  animate={{ y: 0, opacity: 1, rotateX: 0 }}
-                  exit={{ y: -16, opacity: 0 }}
-                  className={`font-display text-4xl ${d != null ? "text-ivory" : "text-dusk"}`}
-                >
-                  {d ?? "?"}
-                </motion.span>
-              </AnimatePresence>
-            </span>
+          <button key={i} type="button" onClick={() => clear(i)} aria-label={t.wheel(i + 1, clues[i], String(d ?? t.empty))} className="flex min-w-0 flex-col justify-end gap-2.5">
+            <ClueText clue={clues[i]} />
+            <Drum digit={d} />
           </button>
         ))}
       </div>
-      <div className="mt-4 grid grid-cols-5 gap-2">
+      <div data-tour="picker" className="mt-5 grid grid-cols-[repeat(4,1fr)_1.15fr] gap-2">
         {[1, 2, 3, 4].map((d) => (
-          <button
-            key={d}
-            type="button"
-            disabled={used.has(d) || !value.some((v) => v == null)}
-            onClick={() => put(d)}
-            className="glass-btn glass-btn--secondary glass-btn--md !h-14 !px-0 font-display !text-2xl"
-            aria-label={t.digit(d)}
-          >
+          <button key={d} type="button" disabled={used.has(d) || full} onClick={() => put(d)} className="digit-key" aria-label={t.digit(d)}>
             {d}
           </button>
         ))}
@@ -112,13 +67,24 @@ export function CodePicker({
             onChange([null, null, null]);
           }}
           disabled={value.every((v) => v == null)}
-          className="glass-btn glass-btn--ghost glass-btn--md !h-14 !px-0"
-          aria-label={t.clear}
+          className="min-h-12 text-sm font-bold text-haze underline-offset-4 hover:text-washi hover:underline disabled:opacity-35"
         >
-          <Delete className="h-5 w-5" />
+          {t.clear}
         </button>
       </div>
     </div>
+  );
+}
+
+/** A clue above its wheel. Long clues wrap and shrink instead of being cut off. */
+export function ClueText({ clue }: { clue: string }) {
+  const longest = Math.max(...clue.split(/\s+/).map((w) => w.length), 4);
+  return (
+    <span className="block text-center [container-type:inline-size]">
+      <span className="clue-text" style={{ "--len": longest } as React.CSSProperties}>
+        {clue}
+      </span>
+    </span>
   );
 }
 

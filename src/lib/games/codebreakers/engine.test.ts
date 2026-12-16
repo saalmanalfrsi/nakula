@@ -16,6 +16,7 @@ import {
   type CbPlayer,
   type CbSettings,
   type CbState,
+  MAX_CLUE_SECONDS,
 } from "./engine";
 
 const players: CbPlayer[] = [
@@ -28,7 +29,7 @@ const players: CbPlayer[] = [
 function start(seed = 1, settings: Partial<CbSettings> = {}): CbState {
   return createGame({
     players,
-    settings: { ...DEFAULT_CB_SETTINGS, roleReveal: false, ...settings },
+    settings: { ...DEFAULT_CB_SETTINGS, ...settings },
     rng: mulberry32(seed),
     now: 1000,
   });
@@ -80,18 +81,20 @@ describe("board setup", () => {
     }
   });
 
-  it("respects a fixed starting team and the role reveal phase", () => {
-    const s = createGame({
-      players,
-      settings: { ...DEFAULT_CB_SETTINGS, startingTeam: "blue", roleReveal: true },
-      rng: mulberry32(3),
-      now: 0,
-    });
+  it("respects a fixed starting team and opens on the first handover", () => {
+    const s = createGame({ players, settings: { ...DEFAULT_CB_SETTINGS, startingTeam: "blue" }, rng: mulberry32(3), now: 0 });
     expect(s.startingTeam).toBe("blue");
-    expect(s.phase.kind).toBe("roles");
-    const seen = reducer(s, { type: "markRoleSeen", playerId: "a" });
-    expect(seen.rolesSeen).toEqual(["a"]);
-    expect(reducer(seen, { type: "finishRoles" }).phase.kind).toBe("handoff");
+    expect(s.phase.kind).toBe("handoff");
+  });
+
+  it("moves saves from the retired role screen to the handover", () => {
+    const s = start(4);
+    const { clueTimer: _gone, ...oldSettings } = s.settings;
+    void _gone;
+    const saved = { ...s, settings: oldSettings, phase: { kind: "roles" }, rolesSeen: ["a"] } as unknown as typeof s;
+    const restored = sanitizeRestored(saved);
+    expect(restored.phase.kind).toBe("handoff");
+    expect(reducer(restored, { type: "openKey" }).timeLeft).toBeNull();
   });
 });
 
@@ -138,6 +141,53 @@ describe("clues", () => {
     expect(guessesLeft(s)).toBe(2);
     const unlimited = toGuessing(start(10), 0);
     expect(guessesLeft(unlimited)).toBe(Infinity);
+  });
+});
+
+describe("clue timer", () => {
+  const open = (clueTimer: number) => reducer(start(31, { clueTimer, timer: 45 }), { type: "openKey" });
+
+  it("starts with the key and passes the turn when it runs out", () => {
+    let s = open(2);
+    const team = s.currentTeam;
+    expect(s.timeLeft).toBe(2);
+    s = reducer(s, { type: "tick", now: 1 });
+    expect(s.phase.kind).toBe("spymaster");
+    s = reducer(s, { type: "tick", now: 2 });
+    expect(s.phase).toMatchObject({ kind: "turnEnd", reason: "clueTimeout" });
+    expect(s.clue).toBeNull();
+    expect(s.history).toHaveLength(0);
+    expect(() => spymasterBoard(s)).toThrow();
+    s = reducer(s, { type: "nextTurn" });
+    expect(s.currentTeam).toBe(otherTeam(team));
+    expect(reducer(s, { type: "openKey" }).timeLeft).toBe(2);
+  });
+
+  it("adds time on request, up to a ceiling", () => {
+    let s = open(60);
+    s = reducer(s, { type: "addClueTime" });
+    expect(s.timeLeft).toBe(90);
+    for (let i = 0; i < 40; i++) s = reducer(s, { type: "addClueTime" });
+    expect(s.timeLeft).toBe(MAX_CLUE_SECONDS);
+    const off = open(0);
+    expect(off.timeLeft).toBeNull();
+    expect(reducer(off, { type: "addClueTime" })).toBe(off);
+    expect(reducer(off, { type: "tick", now: 1 })).toBe(off);
+  });
+
+  it("does not refill when the key is closed and opened again", () => {
+    let s = open(60);
+    s = reducer(s, { type: "tick", now: 1 });
+    s = reducer(s, { type: "closeKey" });
+    expect(reducer(s, { type: "tick", now: 2 })).toBe(s);
+    s = reducer(s, { type: "openKey" });
+    expect(s.timeLeft).toBe(59);
+  });
+
+  it("hands over to the guessing timer once the clue is given", () => {
+    const s = reducer(open(60), { type: "giveClue", word: "Zyzzyva", count: 1 });
+    expect(s.phase.kind).toBe("guessing");
+    expect(s.timeLeft).toBe(45);
   });
 });
 

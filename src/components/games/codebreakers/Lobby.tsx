@@ -2,7 +2,7 @@
 
 import { LobbyFrame } from "@/components/game/LobbyFrame";
 import { RosterEditor } from "@/components/game/RosterEditor";
-import { Field, Segmented, Toggle } from "@/components/ui/controls";
+import { Field, Segmented } from "@/components/ui/controls";
 import { defineCopy, useCopy } from "@/lib/i18n";
 import { COMMON } from "@/lib/strings";
 import { validateTeams, type RosterPlayer } from "@/lib/games/teams";
@@ -22,11 +22,11 @@ const COPY = defineCopy({
     difficulty: { easy: "Easy", normal: "Normal", hard: "Hard" } as Record<WordDifficulty, string>,
     board: "Board",
     cards: (n: number) => `${n} cards`,
-    timer: "Turn timer",
+    timer: "Time to guess",
+    clueTimer: "Time for the clue",
     off: "Off",
     first: "First team",
     random: "Random",
-    roles: "Private role reveal",
     guesser: "Guesser",
   },
   id: {
@@ -36,11 +36,11 @@ const COPY = defineCopy({
     difficulty: { easy: "Mudah", normal: "Normal", hard: "Sulit" },
     board: "Papan",
     cards: (n: number) => `${n} kartu`,
-    timer: "Waktu giliran",
+    timer: "Waktu menebak",
+    clueTimer: "Waktu kasih petunjuk",
     off: "Mati",
     first: "Tim pertama",
     random: "Acak",
-    roles: "Lihat peran secara rahasia",
     guesser: "Penebak",
   },
 });
@@ -59,6 +59,7 @@ export function Lobby({
   const { players, settings } = lobby;
   const set = (patch: Partial<CbSettings>) => onChange({ ...lobby, settings: { ...settings, ...patch } });
   const problem = validateTeams(players);
+  const times = [0, 60, 90, 120, 180].map((value) => ({ value, label: value === 0 ? t.off : `${Math.floor(value / 60)}:${String(value % 60).padStart(2, "0")}` }));
 
   return (
     <LobbyFrame
@@ -98,20 +99,11 @@ export function Lobby({
               ]}
             />
           </Field>
+          <Field label={t.clueTimer}>
+            <Segmented label={t.clueTimer} size="sm" value={settings.clueTimer} onChange={(v) => set({ clueTimer: v })} options={times} />
+          </Field>
           <Field label={t.timer}>
-            <Segmented
-              label={t.timer}
-              size="sm"
-              value={settings.timer}
-              onChange={(v) => set({ timer: v })}
-              options={[
-                { value: 0, label: t.off },
-                { value: 60, label: "60s" },
-                { value: 90, label: "90s" },
-                { value: 120, label: "2m" },
-                { value: 180, label: "3m" },
-              ]}
-            />
+            <Segmented label={t.timer} size="sm" value={settings.timer} onChange={(v) => set({ timer: v })} options={times} />
           </Field>
           <Field label={t.first}>
             <Segmented
@@ -126,7 +118,6 @@ export function Lobby({
               ]}
             />
           </Field>
-          <Toggle checked={settings.roleReveal} onChange={(v) => set({ roleReveal: v })} label={t.roles} />
         </>
       }
     />

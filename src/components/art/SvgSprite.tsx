@@ -88,11 +88,6 @@ export function SvgSprite() {
         </clipPath>
       </defs>
 
-      {/* Four point sparkle */}
-      <symbol id="nk-sparkle" viewBox="0 0 100 100">
-        <path d="M50 0C52 38 62 48 100 50C62 52 52 62 50 100C48 62 38 52 0 50C38 48 48 38 50 0Z" fill="currentColor" />
-      </symbol>
-
       {/* Red Team: kitsune mask */}
       <symbol id="nk-kitsune" viewBox="0 0 100 100">
         <path
@@ -167,6 +162,61 @@ export function SvgSprite() {
         <path d="M30 76Q50 70 70 76Q62 88 50 89Q38 88 30 76Z" fill="#0D0308" />
         <path d="M33 76L37 85L40 75ZM67 76L63 85L60 75Z" fill="#F4EBDD" />
         <path d="M43 74L46 79L49 73ZM57 74L54 79L51 73Z" fill="#F4EBDD" />
+      </symbol>
+
+      {/* Noh masks: young woman, round faced Okame, whistling Hyottoko, old Okina */}
+      <symbol id="nk-mask" viewBox="0 0 100 100">
+        <path d="M50 8C72 8 80 26 80 46C80 70 67 93 50 93C33 93 20 70 20 46C20 26 28 8 50 8Z" fill="#f8efe8" />
+        <path d="M50 8C72 8 80 26 80 46C80 70 67 93 50 93C62 84 70 66 70 46C70 26 64 12 50 8Z" fill="#e3d2cb" />
+        <path d="M20 42C18 18 34 6 50 6C66 6 82 18 80 42C74 24 64 17 50 17C36 17 26 24 20 42Z" fill="#231430" />
+        <ellipse cx="37" cy="30" rx="5" ry="2.4" fill="#b9a3ad" opacity="0.7" />
+        <ellipse cx="63" cy="30" rx="5" ry="2.4" fill="#b9a3ad" opacity="0.7" />
+        <path d="M29 47Q37 41 45 47Q37 51 29 47ZM71 47Q63 41 55 47Q63 51 71 47Z" fill="#231430" />
+        <path d="M50 46C49 55 46 60 47 63Q50 65 53 63" stroke="#c9aea8" strokeWidth="1.8" fill="none" />
+        <path d="M41 73Q46 69 50 72Q54 69 59 73Q50 81 41 73Z" fill="#c4374a" />
+      </symbol>
+      <symbol id="nk-okame" viewBox="0 0 100 100">
+        <path d="M50 12C70 12 78 26 82 44C88 66 74 90 50 90C26 90 12 66 18 44C22 26 30 12 50 12Z" fill="#fbf2ec" />
+        <path d="M50 12C70 12 78 26 82 44C88 66 74 90 50 90C66 84 76 66 72 46C68 28 62 16 50 12Z" fill="#ead8d0" />
+        <path d="M17 46C14 22 32 8 50 8C68 8 86 22 83 46C78 30 66 25 50 19C34 25 22 30 17 46Z" fill="#231430" />
+        <circle cx="38" cy="34" r="3.4" fill="#231430" />
+        <circle cx="62" cy="34" r="3.4" fill="#231430" />
+        <path d="M29 50Q37 43 45 50M55 50Q63 43 71 50" stroke="#231430" strokeWidth="3" fill="none" strokeLinecap="round" />
+        <circle cx="29" cy="64" r="9" fill="#f2a3b4" opacity="0.65" />
+        <circle cx="71" cy="64" r="9" fill="#f2a3b4" opacity="0.65" />
+        <path d="M44 72Q50 67 56 72Q50 79 44 72Z" fill="#c4374a" />
+      </symbol>
+      <symbol id="nk-hyottoko" viewBox="0 0 100 100">
+        <path d="M50 14C72 14 82 30 80 52C78 76 66 92 50 92C34 92 22 76 20 52C18 30 28 14 50 14Z" fill="#e9b995" />
+        <path d="M50 14C72 14 82 30 80 52C78 76 66 92 50 92C62 84 70 70 70 52C70 32 62 18 50 14Z" fill="#cf966f" />
+        <path d="M16 40C14 18 32 6 50 6C68 6 86 18 84 40C70 30 30 30 16 40Z" fill="#f6ead8" />
+        <g fill="#33558f">
+          <circle cx="30" cy="24" r="3.6" />
+          <circle cx="44" cy="14" r="3.6" />
+          <circle cx="50" cy="26" r="3.6" />
+          <circle cx="60" cy="14" r="3.6" />
+          <circle cx="70" cy="24" r="3.6" />
+        </g>
+        <path d="M27 46Q35 38 44 45M56 42Q66 36 74 45" stroke="#3a1f1a" strokeWidth="3.4" fill="none" strokeLinecap="round" />
+        <circle cx="36" cy="53" r="5.4" fill="#fff8f0" />
+        <circle cx="64" cy="52" r="5.4" fill="#fff8f0" />
+        <circle cx="37.5" cy="54" r="2.6" fill="#231430" />
+        <circle cx="65.5" cy="53" r="2.6" fill="#231430" />
+        <path d="M50 52C46 60 46 66 52 66C57 66 57 60 54 54" fill="#cf966f" />
+        <ellipse cx="60" cy="77" rx="9" ry="7" fill="#c4374a" />
+        <ellipse cx="63" cy="77" rx="4" ry="3.2" fill="#4a0f1c" />
+      </symbol>
+      <symbol id="nk-okina" viewBox="0 0 100 100">
+        <path d="M50 8C70 8 78 24 78 42C78 58 70 70 50 70C30 70 22 58 22 42C22 24 30 8 50 8Z" fill="#e6cda6" />
+        <path d="M50 8C70 8 78 24 78 42C78 58 70 70 50 70C64 64 69 54 69 42C69 26 62 13 50 8Z" fill="#cdae80" />
+        <path d="M34 20Q50 13 66 20M36 27Q50 20 64 27" stroke="#a9834f" strokeWidth="2" fill="none" strokeLinecap="round" />
+        <circle cx="34" cy="33" r="7" fill="#fbf6ee" />
+        <circle cx="66" cy="33" r="7" fill="#fbf6ee" />
+        <path d="M27 46Q36 37 45 46M55 46Q64 37 73 46" stroke="#3a2418" strokeWidth="3" fill="none" strokeLinecap="round" />
+        <path d="M50 42C47 50 45 54 50 55C55 54 53 50 50 42Z" fill="#bd9763" />
+        <path d="M36 60Q50 68 64 60" stroke="#8f2c3a" strokeWidth="3" fill="none" strokeLinecap="round" />
+        <path d="M36 66C38 78 44 88 50 99C56 88 62 78 64 66Q50 74 36 66Z" fill="#fbf6ee" />
+        <path d="M44 72L48 90M50 73V94M56 72L52 90" stroke="#d8cdbd" strokeWidth="1.4" />
       </symbol>
 
       {/* Card back sigil: crescent and star inside a diamond */}

@@ -27,14 +27,10 @@ export const TOURS = defineCopy<Record<GameId, GameTour>>({
   en: {
     codebreakers: {
       lobby: [
-        { target: "players", title: "Add players", body: "Type each name. Tap the colored badge to switch teams." },
-        { target: "leader", title: "Choose Spymasters", body: "The crown marks each team's Spymaster. They give the clues." },
+        { target: "players", title: "Add players", body: "Type each name. Tap the team color to switch sides." },
+        { target: "leader", title: "Choose Spymasters", body: "The gold tag marks each team's Spymaster. They give the clues." },
         { target: "settings", title: "Settings", body: "Pick a word deck, board size and timer. The defaults work well." },
         { target: "start", title: "Start", body: "Tap here when everyone is ready." },
-      ],
-      roles: [
-        { target: "roles", title: "Secret roles", body: "Each player taps their name and holds to see their role alone." },
-        { target: "roles-begin", title: "Begin", body: "Once everyone has looked, start the game." },
       ],
       handoff: [
         { target: "pass", title: "Pass the phone", body: "Give the phone to the Spymaster named here. Everyone else looks away." },
@@ -42,6 +38,7 @@ export const TOURS = defineCopy<Record<GameId, GameTour>>({
       ],
       spymaster: [
         { target: "key", title: "The secret key", body: "Red and blue are agents. Beige are villagers. The dark card is the Assassin." },
+        { target: "clock", title: "The clock", body: "Give your clue before the incense burns out. Need longer? Add 30 seconds." },
         { target: "clue", title: "One word clue", body: "Write one word that links several of your cards." },
         { target: "count", title: "How many?", body: "Pick how many cards the clue points to." },
         { target: "give", title: "Give the clue", body: "The key hides and your team sees the board." },
@@ -55,7 +52,7 @@ export const TOURS = defineCopy<Record<GameId, GameTour>>({
     },
     cipher: {
       lobby: [
-        { target: "players", title: "Two teams", body: "Type names and tap the badge to switch teams. Encoders rotate on their own." },
+        { target: "players", title: "Two teams", body: "Type names and tap the team color to switch sides. Encoders rotate on their own." },
         { target: "settings", title: "Game length", body: "Choose how many rounds to play." },
         { target: "start", title: "Start", body: "Tap here when everyone is ready." },
       ],
@@ -71,10 +68,10 @@ export const TOURS = defineCopy<Record<GameId, GameTour>>({
       ],
       intercept: [
         { target: "clues", title: "Intercept", body: "The rival team guesses the code first, using these clues and old notes." },
-        { target: "picker", title: "Pick digits", body: "Tap digits in order. Tap a slot to clear it." },
+        { target: "picker", title: "Pick digits", body: "Tap digits in order. Tap a wheel to free it." },
       ],
       decode: [{ target: "picker", title: "Decode", body: "Now the Encoder's team guesses its own code." }],
-      reveal: [{ target: "score", title: "Tokens", body: "Gold tokens are interceptions, dark tokens are misses. Two of a kind decide the game." }],
+      reveal: [{ target: "score", title: "Marks", body: "Gold marks are interceptions, black marks are misses. Two of a kind decide the game." }],
     },
     impostor: {
       lobby: [
@@ -97,7 +94,7 @@ export const TOURS = defineCopy<Record<GameId, GameTour>>({
     },
     resonance: {
       lobby: [
-        { target: "players", title: "Two teams", body: "Type names and tap the badge to switch teams. Seers rotate on their own." },
+        { target: "players", title: "Two teams", body: "Type names and tap the team color to switch sides. Seers rotate on their own." },
         { target: "settings", title: "Goal", body: "Choose the score needed to win." },
         { target: "start", title: "Start", body: "Tap here when everyone is ready." },
       ],
@@ -118,14 +115,10 @@ export const TOURS = defineCopy<Record<GameId, GameTour>>({
   id: {
     codebreakers: {
       lobby: [
-        { target: "players", title: "Tambah pemain", body: "Ketik nama tiap pemain. Ketuk lencana warna untuk pindah tim." },
-        { target: "leader", title: "Pilih Spymaster", body: "Mahkota menandai Spymaster tiap tim. Merekalah pemberi petunjuk." },
+        { target: "players", title: "Tambah pemain", body: "Ketik nama tiap pemain. Ketuk warna tim untuk pindah." },
+        { target: "leader", title: "Pilih Spymaster", body: "Label emas menandai Spymaster tiap tim. Merekalah pemberi petunjuk." },
         { target: "settings", title: "Pengaturan", body: "Pilih jenis kata, ukuran papan dan timer. Bawaannya sudah pas." },
         { target: "start", title: "Mulai", body: "Ketuk di sini saat semua siap." },
-      ],
-      roles: [
-        { target: "roles", title: "Peran rahasia", body: "Tiap pemain mengetuk namanya lalu menahan tombol untuk melihat perannya sendiri." },
-        { target: "roles-begin", title: "Mulai", body: "Setelah semua melihat, mulai permainan." },
       ],
       handoff: [
         { target: "pass", title: "Oper HP", body: "Berikan HP ke Spymaster yang disebut di sini. Yang lain jangan melihat." },
@@ -133,6 +126,7 @@ export const TOURS = defineCopy<Record<GameId, GameTour>>({
       ],
       spymaster: [
         { target: "key", title: "Kunci rahasia", body: "Merah dan biru adalah agen. Krem adalah warga. Kartu gelap adalah Assassin." },
+        { target: "clock", title: "Waktu petunjuk", body: "Beri petunjuk sebelum dupanya habis. Kurang lama? Tambah 30 detik." },
         { target: "clue", title: "Petunjuk satu kata", body: "Tulis satu kata yang menghubungkan beberapa kartumu." },
         { target: "count", title: "Berapa kartu?", body: "Pilih berapa kartu yang dimaksud petunjukmu." },
         { target: "give", title: "Kirim petunjuk", body: "Kunci tertutup dan timmu melihat papan." },
@@ -146,7 +140,7 @@ export const TOURS = defineCopy<Record<GameId, GameTour>>({
     },
     cipher: {
       lobby: [
-        { target: "players", title: "Dua tim", body: "Ketik nama dan ketuk lencana untuk pindah tim. Penyandi bergilir otomatis." },
+        { target: "players", title: "Dua tim", body: "Ketik nama dan ketuk warna tim untuk pindah. Penyandi bergilir otomatis." },
         { target: "settings", title: "Durasi", body: "Pilih jumlah ronde." },
         { target: "start", title: "Mulai", body: "Ketuk di sini saat semua siap." },
       ],
@@ -162,10 +156,10 @@ export const TOURS = defineCopy<Record<GameId, GameTour>>({
       ],
       intercept: [
         { target: "clues", title: "Sadap", body: "Tim lawan menebak kodenya lebih dulu dari petunjuk dan catatan lama." },
-        { target: "picker", title: "Pilih angka", body: "Ketuk angka berurutan. Ketuk slot untuk menghapus." },
+        { target: "picker", title: "Pilih angka", body: "Ketuk angka berurutan. Ketuk roda untuk mengosongkannya." },
       ],
       decode: [{ target: "picker", title: "Pecahkan", body: "Sekarang tim Penyandi menebak kodenya sendiri." }],
-      reveal: [{ target: "score", title: "Token", body: "Token emas berarti sadapan, token gelap berarti salah paham. Dua token sejenis menentukan hasil." }],
+      reveal: [{ target: "score", title: "Tanda", body: "Tanda emas berarti sadapan, tanda hitam berarti salah paham. Dua tanda sejenis menentukan hasil." }],
     },
     impostor: {
       lobby: [
@@ -188,7 +182,7 @@ export const TOURS = defineCopy<Record<GameId, GameTour>>({
     },
     resonance: {
       lobby: [
-        { target: "players", title: "Dua tim", body: "Ketik nama dan ketuk lencana untuk pindah tim. Peramal bergilir otomatis." },
+        { target: "players", title: "Dua tim", body: "Ketik nama dan ketuk warna tim untuk pindah. Peramal bergilir otomatis." },
         { target: "settings", title: "Target skor", body: "Pilih skor untuk menang." },
         { target: "start", title: "Mulai", body: "Ketuk di sini saat semua siap." },
       ],

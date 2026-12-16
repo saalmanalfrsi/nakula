@@ -34,10 +34,6 @@ export function cryptoRng(): Rng {
   };
 }
 
-export function randInt(min: number, max: number, rng: Rng): number {
-  return min + Math.floor(rng() * (max - min + 1));
-}
-
 export function shuffle<T>(items: readonly T[], rng: Rng): T[] {
   const out = items.slice();
   for (let i = out.length - 1; i > 0; i--) {

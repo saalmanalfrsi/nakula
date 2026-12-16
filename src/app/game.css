@@ -1,0 +1,699 @@
+@layer components {
+/* ───────────── Shoji doors between pages, lit from behind ───────────── */
+
+.shoji {
+  position: absolute;
+  inset: 0;
+  --bar: #2a130f;
+  background:
+    linear-gradient(var(--bar), var(--bar)) right / 10px 100% no-repeat,
+    linear-gradient(var(--bar), var(--bar)) left / 10px 100% no-repeat,
+    linear-gradient(var(--bar) 14px, transparent 14px calc(100% - 22px), var(--bar) calc(100% - 22px)),
+    linear-gradient(90deg, var(--bar) 3px, transparent 3px) 0 0 / 25% 100%,
+    linear-gradient(var(--bar) 3px, transparent 3px) 0 0 / 100% 16.66%,
+    radial-gradient(90% 70% at 100% 74%, #ffe6ad, #eeb069 42%, #b9683a 80%, #84402b);
+}
+.shoji--left {
+  background:
+    linear-gradient(var(--bar), var(--bar)) right / 10px 100% no-repeat,
+    linear-gradient(var(--bar), var(--bar)) left / 10px 100% no-repeat,
+    linear-gradient(var(--bar) 14px, transparent 14px calc(100% - 22px), var(--bar) calc(100% - 22px)),
+    linear-gradient(90deg, var(--bar) 3px, transparent 3px) 0 0 / 25% 100%,
+    linear-gradient(var(--bar) 3px, transparent 3px) 0 0 / 100% 16.66%,
+    radial-gradient(90% 70% at 100% 74%, #ffe6ad, #eeb069 42%, #b9683a 80%, #84402b);
+}
+.shoji:not(.shoji--left) {
+  transform: scaleX(-1);
+}
+/* Only its shadow shows through the paper. */
+.shoji-fox {
+  width: min(58vw, 340px);
+  filter: brightness(0) blur(1.5px);
+  opacity: 0.55;
+}
+
+/* ───────────── Noren: the curtain before a secret ───────────── */
+
+.noren {
+  --dye: #4c3377;
+  --dye-deep: #35225a;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  width: min(100%, 34rem);
+  height: clamp(190px, 33svh, 300px);
+  padding-top: 12px;
+  background: linear-gradient(#7a4a2c, #43251a) top / 100% 12px no-repeat;
+}
+.noren[data-team="red"] {
+  --dye: #b5344b;
+  --dye-deep: #862238;
+}
+.noren[data-team="blue"] {
+  --dye: #245a9c;
+  --dye-deep: #183f73;
+}
+.noren::before {
+  content: "";
+  position: absolute;
+  inset: 0 -3.5% auto;
+  height: 12px;
+  border-radius: 3px;
+  background: linear-gradient(#8d5834, #43251a);
+}
+.noren-cloth {
+  position: relative;
+  display: block;
+  transform-origin: top;
+  background: linear-gradient(90deg, var(--dye-deep), var(--dye) 16% 78%, var(--dye-deep));
+  /* Slits open toward the hem. */
+  clip-path: polygon(0 0, 100% 0, 100% 46%, calc(100% - 2px) 100%, 2px 100%, 0 46%);
+}
+.noren-cloth::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 10px;
+  background: rgb(246 234 216 / 0.85);
+}
+.noren-text {
+  position: absolute;
+  inset: 12px 4% 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+  color: var(--color-washi);
+  font-weight: 700;
+}
+.noren-name {
+  display: block;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: min(6.4rem, calc(128cqw / var(--len)), calc(88cqh / var(--lines)));
+  line-height: 1.05;
+}
+
+/* ───────────── Incense timer ───────────── */
+
+.incense {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+.incense-rail {
+  position: relative;
+  flex: 1;
+  height: 2.2rem;
+  border-bottom: 2px solid rgb(198 167 242 / 0.22);
+}
+.incense-stick {
+  position: absolute;
+  left: 0;
+  bottom: 5px;
+  height: 6px;
+  min-width: 6px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #6f8f4e, #a5bb6c calc(100% - 14px), #d9d2c4 calc(100% - 9px));
+  transition: width 1s linear;
+}
+/* The glowing tip. */
+.incense-stick::after {
+  content: "";
+  position: absolute;
+  right: -3px;
+  top: -2px;
+  width: 9px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ffdf9a;
+  box-shadow: 0 0 12px 4px rgb(255 120 50 / 0.85);
+}
+.incense-smoke {
+  position: absolute;
+  right: -11px;
+  bottom: 9px;
+  width: 18px;
+  height: 26px;
+  color: rgb(230 218 246 / 0.6);
+  transform-origin: bottom;
+  animation: smoke 2.8s ease-in-out infinite alternate;
+}
+@keyframes smoke {
+  from {
+    transform: skewX(-9deg) scaleY(0.82);
+    opacity: 0.4;
+  }
+  to {
+    transform: skewX(10deg) scaleY(1.06);
+    opacity: 0.9;
+  }
+}
+.incense-time {
+  min-width: 3.4rem;
+  text-align: right;
+  font-family: var(--font-display);
+  font-size: 1.7rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-washi);
+}
+.incense--low .incense-time {
+  color: #ff8d80;
+  animation: beat 1s var(--ease-silk) infinite;
+}
+@keyframes beat {
+  from {
+    transform: scale(1.18);
+  }
+}
+
+/* ───────────── Spymaster: key and clue side by side once there is room ───────────── */
+
+.spy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+@media (min-width: 1024px) {
+  .spy {
+    grid-template-columns: minmax(0, 1fr) 23rem;
+    align-items: start;
+    gap: 1.75rem;
+  }
+}
+
+/* ───────────── Word plaques ───────────── */
+
+.plaque-slot {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  container-type: size;
+  outline: none;
+}
+.plaque {
+  --roof: 15%;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: calc(var(--roof) * 0.5);
+  clip-path: polygon(50% 0, 100% var(--roof), 100% 100%, 0 100%, 0 var(--roof));
+}
+/* A darker cut along the two sloping edges gives the board its thickness. */
+.plaque::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgb(255 255 255 / 0.28);
+  clip-path: polygon(50% 0, 100% var(--roof), 100% calc(var(--roof) + 4%), 50% 4%, 0 calc(var(--roof) + 4%), 0 var(--roof));
+}
+.plaque--wood {
+  background:
+    repeating-linear-gradient(177deg, transparent 0 9px, rgb(122 74 44 / 0.15) 9px 10px),
+    linear-gradient(168deg, #f3d6a6, #d9a86c);
+  color: #35190f;
+  transition: background-color 0.2s;
+}
+.plaque--red {
+  background: linear-gradient(168deg, #d2475d, #8e2036);
+  color: #fff1e6;
+}
+.plaque--blue {
+  background: linear-gradient(168deg, #3f86d6, #1a4280);
+  color: #f0f7ff;
+}
+.plaque--neutral {
+  background:
+    repeating-linear-gradient(177deg, transparent 0 9px, rgb(90 60 40 / 0.13) 9px 10px),
+    linear-gradient(168deg, #d8c6a3, #a38b66);
+  color: #35190f;
+}
+.plaque--assassin {
+  background: linear-gradient(168deg, #35101f, #0b0307);
+  color: #ffb27a;
+}
+.plaque-word {
+  position: relative;
+  max-width: 100%;
+  font-family: var(--font-condensed);
+  font-weight: 700;
+  text-transform: uppercase;
+  line-height: 1;
+  font-size: min(27cqh, calc(168cqw / var(--len)));
+}
+.plaque-emblem {
+  position: absolute;
+  left: 50%;
+  top: 17%;
+  height: 44%;
+  transform: translateX(-50%);
+}
+.plaque:has(.plaque-emblem) .plaque-word {
+  position: absolute;
+  bottom: 13%;
+  font-size: min(24cqh, calc(160cqw / var(--len)));
+}
+.plaque-slot--picked {
+  filter: drop-shadow(0 0 0 rgb(0 0 0 / 0)) drop-shadow(0 6px 12px rgb(5 2 12 / 0.6));
+}
+.plaque-slot--picked .plaque--wood {
+  background: linear-gradient(168deg, #fff3d9, #f6cf90);
+  box-shadow: inset 0 -5px 0 var(--color-shu);
+}
+.plaque-slot:focus-visible {
+  outline: 3px solid var(--color-shu);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .plaque-slot:not(:disabled):hover .plaque--wood {
+    background-color: transparent;
+    filter: brightness(1.07);
+  }
+}
+
+/* ───────────── Paper: notes and lists of things people said ───────────── */
+
+.sheet {
+  padding: 0.9rem 1rem;
+  background: linear-gradient(rgb(255 255 255 / 0.35), transparent 30%), var(--color-washi);
+  color: var(--color-sumi);
+  border-block: 3px solid var(--color-shu);
+}
+@media (min-width: 640px) {
+  .sheet {
+    padding: 1.1rem 1.5rem;
+  }
+}
+.big-name {
+  display: block;
+  font-family: var(--font-display);
+  font-size: clamp(2rem, calc(125cqw / var(--len)), 5.5rem);
+  line-height: 1.05;
+  color: var(--color-washi);
+}
+
+/* ───────────── Cipher: numbered word boards and the puzzle lock ───────────── */
+
+.sigil {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  align-items: center;
+  min-height: 3.2rem;
+  background: linear-gradient(168deg, #c84459, #8e2036);
+  color: #fff1e6;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.sigil[data-team="blue"] {
+  background: linear-gradient(168deg, #3978c4, #1a4280);
+}
+.sigil-no {
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  background: rgb(12 4 16 / 0.3);
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  color: #ffd98a;
+}
+.sigil-word {
+  container-type: inline-size;
+  padding-inline: 0.6rem;
+  text-align: center;
+}
+.sigil-word > span {
+  display: block;
+  font-family: var(--font-condensed);
+  font-weight: 700;
+  text-transform: uppercase;
+  line-height: 1.05;
+  font-size: min(1.6rem, calc(172cqw / var(--len)));
+}
+.sigil--large {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  min-height: 8.5rem;
+}
+.sigil--large .sigil-no {
+  padding-block: 0.25rem;
+  font-size: 1.9rem;
+}
+.sigil--large .sigil-word > span {
+  font-size: min(3.2rem, calc(172cqw / var(--len)));
+}
+
+.drum {
+  --face: 5.6rem;
+  position: relative;
+  display: block;
+  width: 100%;
+  height: var(--face);
+  overflow: hidden;
+  background: #f0d09c;
+  border-inline: 6px solid #43251a;
+  border-radius: 3px;
+  box-shadow: 0 10px 18px -8px rgb(5 2 12 / 0.8);
+}
+/* Light falls on the middle of the wheel and leaves its edges dark. */
+.drum::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgb(67 37 26 / 0.35), transparent 12% 88%, rgb(67 37 26 / 0.35)),
+    linear-gradient(#2b130c, rgb(94 46 24 / 0.72) 14%, transparent 38% 62%, rgb(94 46 24 / 0.72) 86%, #2b130c);
+}
+.drum-faces {
+  display: block;
+}
+.drum-face {
+  display: grid;
+  place-items: center;
+  height: var(--face);
+  font-family: var(--font-display);
+  font-size: calc(var(--face) * 0.6);
+  line-height: 1;
+  color: #3a160f;
+  border-bottom: 1px solid rgb(94 46 24 / 0.5);
+}
+.drum--empty .drum-face {
+  color: rgb(58 22 15 / 0.45);
+}
+.drum--small {
+  --face: 3.4rem;
+  flex: none;
+  width: 4rem;
+}
+@media (min-width: 640px) {
+  .drum:not(.drum--small) {
+    --face: 7.5rem;
+  }
+}
+.digit-key {
+  min-height: 3.5rem;
+  border-radius: 4px;
+  background: linear-gradient(168deg, #f3d6a6, #d9a86c);
+  box-shadow: inset 0 -4px 0 #a06c3c;
+  color: #35190f;
+  font-family: var(--font-display);
+  font-size: 1.7rem;
+  line-height: 1;
+  transition:
+    transform 0.12s,
+    opacity 0.2s;
+}
+.digit-key:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: inset 0 -1px 0 #a06c3c;
+}
+.digit-key:disabled {
+  opacity: 0.3;
+}
+.clue-text {
+  display: block;
+  font-weight: 700;
+  color: var(--color-washi);
+  font-size: clamp(0.8rem, calc(150cqw / var(--len)), 1.35rem);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+/* ───────────── Impostor: the hanging scroll and the masks ───────────── */
+
+.kake {
+  position: relative;
+  width: min(100%, 21rem);
+  height: clamp(20rem, 56svh, 27rem);
+  padding-top: 26px;
+  display: flex;
+  flex-direction: column;
+}
+.kake-cord {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 7rem;
+  height: 28px;
+  transform: translateX(-50%);
+  background: #c9a268;
+  clip-path: polygon(50% 0, 100% 100%, calc(100% - 3px) 100%, 50% 3px, 3px 100%, 0 100%);
+}
+.kake-rod {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: block;
+  height: 13px;
+  margin-inline: -9px;
+  border-radius: 4px;
+  background:
+    linear-gradient(90deg, #1b0a07 9px, transparent 9px calc(100% - 9px), #1b0a07 calc(100% - 9px)),
+    linear-gradient(#a86a3e, #57301c 60%, #3a1d12);
+}
+.kake-roll {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  animation: unroll 1s 0.1s var(--ease-silk) backwards;
+}
+@keyframes unroll {
+  from {
+    flex-grow: 0.0001;
+  }
+}
+/* Brocade above and below, plain paper between. */
+.kake-paper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: calc(clamp(20rem, 56svh, 27rem) - 52px);
+  padding: 3.2rem 1.25rem;
+  background:
+    linear-gradient(#e0b25f, #e0b25f) 0 2.5rem / 100% 3px no-repeat,
+    linear-gradient(#e0b25f, #e0b25f) 0 calc(100% - 2.5rem) / 100% 3px no-repeat,
+    linear-gradient(#553c80 2.5rem, #f8eedd 2.5rem calc(100% - 2.5rem), #553c80 calc(100% - 2.5rem));
+  color: var(--color-sumi);
+}
+.kake[data-dark] .kake-paper {
+  background:
+    linear-gradient(#e0525a, #e0525a) 0 2.5rem / 100% 3px no-repeat,
+    linear-gradient(#e0525a, #e0525a) 0 calc(100% - 2.5rem) / 100% 3px no-repeat,
+    linear-gradient(#5d1526 2.5rem, #16060e 2.5rem calc(100% - 2.5rem), #5d1526 calc(100% - 2.5rem));
+  color: #ffd9c2;
+}
+.kake-word {
+  width: 100%;
+  font-family: var(--font-display);
+  font-size: min(3.6rem, calc(26rem / var(--len)));
+  line-height: 1.1;
+}
+.kake[data-dark] .kake-word {
+  color: #ff8a4c;
+}
+
+.suspect {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  min-width: 0;
+  padding: 0.75rem 0.75rem 0.6rem;
+  border-radius: 4px;
+  background: #2b1b4c;
+  color: var(--color-ivory);
+  font-weight: 700;
+  transition:
+    background-color 0.18s,
+    color 0.18s;
+}
+.suspect-mask {
+  width: 4.5rem;
+  height: 4.5rem;
+  transition: transform 0.35s var(--ease-spring);
+}
+.suspect[aria-pressed="true"] {
+  background: var(--color-washi);
+  color: var(--color-sumi);
+  box-shadow: inset 0 -4px 0 var(--color-shu);
+}
+.suspect[aria-pressed="true"] .suspect-mask {
+  transform: translateY(-6px) scale(1.14);
+}
+
+/* ───────────── Sky lanterns over a win ───────────── */
+
+.sky-lantern {
+  position: absolute;
+  top: 100%;
+  display: block;
+  aspect-ratio: 1 / 1.3;
+  border-radius: 50%;
+  box-shadow: 0 6px 34px 4px rgb(255 160 78 / 0.34);
+}
+.sky-lantern::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgb(120 40 26 / 0.42), transparent 30% 70%, rgb(120 40 26 / 0.42)),
+    linear-gradient(#b5492c, #e98a45 42%, #ffd07c 78%, #fff6d8);
+  clip-path: polygon(20% 3%, 36% 0, 64% 0, 80% 3%, 95% 16%, 100% 34%, 82% 100%, 18% 100%, 0 34%, 5% 16%);
+}
+
+/* ───────────── Lobby ───────────── */
+
+.lobby {
+  width: 100%;
+  margin-top: -4.6rem;
+  padding-bottom: calc(env(safe-area-inset-bottom) + 112px);
+}
+/* The painting sits on top, and the name stands below the figure in it. */
+.lobby-door {
+  container-type: inline-size;
+  position: relative;
+  padding-top: max(35svh, 250px);
+  overflow: hidden;
+}
+.lobby-art {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: calc(max(35svh, 250px) + 4rem);
+}
+.lobby-title {
+  position: relative;
+  padding: 4.5rem 1.25rem 0.5rem;
+  background: linear-gradient(transparent, rgb(21 14 42 / 0.92) 4rem, rgb(21 14 42 / 0));
+}
+.lobby-name {
+  font-family: var(--font-display);
+  font-size: clamp(2.2rem, 10vw, 3.4rem);
+  line-height: 1;
+  color: var(--color-washi);
+}
+.lobby-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2.75rem;
+  padding: 1.5rem 1.25rem 0;
+  max-width: 44rem;
+  margin: 0 auto;
+}
+@media (min-width: 1024px) and (min-height: 501px) {
+  .lobby {
+    display: grid;
+    grid-template-columns: minmax(340px, 0.72fr) minmax(0, 1.4fr);
+    gap: 3.5rem;
+    max-width: 74rem;
+    margin: 0 auto;
+    padding: 1.5rem 2rem 8rem;
+  }
+  .lobby-door {
+    position: sticky;
+    top: 5.8rem;
+    height: calc(100svh - 12.2rem);
+    min-height: 400px;
+    padding: 0;
+    border: solid #22100d;
+    border-width: 0 7px 11px;
+  }
+  .lobby-door::after {
+    content: "";
+    position: absolute;
+    inset: 0 5px 5px;
+    border: solid rgb(231 197 138 / 0.34);
+    border-width: 0 1px 1px;
+    pointer-events: none;
+  }
+  .lobby-art {
+    height: 86%;
+  }
+  .lobby-name {
+    font-size: min(3rem, 11.6cqw);
+  }
+  .lobby-title {
+    position: absolute;
+    inset: auto 0 0;
+    padding: 7rem 1.25rem 1.75rem;
+    text-align: center;
+    background: linear-gradient(transparent, rgb(16 11 32 / 0.94) 6.5rem, #100b20);
+  }
+  .lobby-title p {
+    margin-inline: auto;
+  }
+  .lobby-form {
+    max-width: none;
+    width: 100%;
+    padding: 0.5rem 0 0;
+  }
+}
+@media (min-width: 1280px) {
+  .lobby-form {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 3rem;
+  }
+}
+
+/* Phone on its side: the door becomes a narrow panel beside the form. */
+@media (min-width: 600px) and (max-height: 500px) {
+  .noren {
+    height: 9.4rem;
+  }
+  .kake {
+    height: 20rem;
+  }
+  .drum:not(.drum--small) {
+    --face: 4.2rem;
+  }
+  .lobby {
+    display: grid;
+    grid-template-columns: 15rem minmax(0, 1fr);
+    gap: 1.75rem;
+    margin-top: 0;
+    padding: 0.75rem 1.25rem 5.5rem;
+  }
+  .lobby-door {
+    position: sticky;
+    top: 0.75rem;
+    height: calc(100svh - 10.3rem);
+    padding: 0;
+  }
+  .lobby-art {
+    height: 100%;
+  }
+  .lobby-name {
+    font-size: min(2.2rem, 11.6cqw);
+  }
+  .lobby-title {
+    position: absolute;
+    inset: auto 0 0;
+    padding: 4rem 1rem 0.9rem;
+    text-align: center;
+    background: linear-gradient(transparent, rgb(16 11 32 / 0.94) 3.5rem, #100b20);
+  }
+  .lobby-title p {
+    display: none;
+  }
+  .lobby-form {
+    padding: 0.25rem 0 0;
+    max-width: none;
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-motion="full"]) :is(.incense-smoke, .incense--low .incense-time) {
+    animation: none;
+  }
+}
+html[data-motion="reduced"] :is(.incense-smoke, .incense--low .incense-time) {
+  animation: none;
+}
+}

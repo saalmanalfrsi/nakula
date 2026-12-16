@@ -3,9 +3,6 @@
  * so the server layout receives plain strings.
  */
 
-/** Skips the intro veil for the rest of the session once it has played. */
-export const INTRO_BOOT_SCRIPT = `try{if(sessionStorage.getItem('nakula:intro')){document.documentElement.dataset.intro='seen'}}catch(e){}`;
-
 /**
  * Picks the same language as `detectLang` before the first paint and marks the
  * page, so CSS can hold an Indonesian page back until React has rendered it.

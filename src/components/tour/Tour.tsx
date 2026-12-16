@@ -1,10 +1,9 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, ArrowRight, Check, GraduationCap, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { GlassButton } from "@/components/ui/GlassButton";
+import { PlateButton } from "@/components/ui/PlateButton";
 import { Modal, useHydrated } from "@/components/ui/Modal";
 import { useCopy } from "@/lib/i18n";
 import type { GameId } from "@/lib/games/registry";
@@ -46,8 +45,11 @@ const sameFrame = (a: Frame, b: Frame) =>
       Math.abs(a.rect.height - b.rect.height) < 0.5));
 
 /** Spotlight walk through one screen's steps. Blocks the page until finished. */
-function TourOverlay({ steps, final, onFinish, onSkip }: { steps: TourStep[]; final: boolean; onFinish: () => void; onSkip: () => void }) {
+function TourOverlay({ steps: all, final, onFinish, onSkip }: { steps: TourStep[]; final: boolean; onFinish: () => void; onSkip: () => void }) {
   const t = useCopy(TOUR_UI);
+  // Steps about something this match has turned off, such as a timer, are left out.
+  const [present] = useState(() => all.map((s) => !s.target || !!document.querySelector(`[data-tour="${s.target}"]`)));
+  const steps = all.filter((_, i) => present[i]);
   const [index, setIndex] = useState(0);
   const step = steps[Math.min(index, steps.length - 1)];
   const last = index >= steps.length - 1;
@@ -129,7 +131,7 @@ function TourOverlay({ steps, final, onFinish, onSkip }: { steps: TourStep[]; fi
       {rect ? (
         <motion.div
           aria-hidden
-          className="pointer-events-none absolute rounded-2xl border-2 border-gold/80 shadow-[0_0_0_9999px_rgba(10,6,22,.74),0_0_30px_4px_rgba(231,197,138,.45)]"
+          className="pointer-events-none absolute rounded-[8px] border-[3px] border-shu shadow-[0_0_0_9999px_rgba(10,6,22,.78)]"
           initial={false}
           animate={{ top: rect.top, left: rect.left, width: rect.width, height: rect.height }}
           transition={{ type: "spring", stiffness: 380, damping: 36 }}
@@ -140,43 +142,35 @@ function TourOverlay({ steps, final, onFinish, onSkip }: { steps: TourStep[]; fi
 
       <motion.div
         key={index}
-        className="panel absolute rounded-3xl p-5 shadow-[0_30px_60px_-20px_rgba(0,0,0,.9)]"
-        style={{ ...cardStyle, width: cardW, background: "linear-gradient(180deg, #2a1a45, #150e28)" }}
+        className="panel absolute p-5"
+        style={{ ...cardStyle, width: cardW }}
         initial={{ opacity: 0, y: 10, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.25 }}
       >
         <div className="flex items-center justify-between gap-3">
-          <span className="flex items-center gap-2 font-condensed text-xs font-semibold uppercase tracking-[0.25em] text-gold">
-            <GraduationCap className="h-4 w-4" aria-hidden />
+          <span className="font-display text-base text-gold">
             {index + 1} / {steps.length}
           </span>
-          <button type="button" onClick={onSkip} className="flex items-center gap-1 rounded-full px-2 py-1 text-xs text-haze hover:text-ivory">
-            <X className="h-3.5 w-3.5" aria-hidden />
+          <button type="button" onClick={onSkip} className="min-h-10 px-1 text-sm font-bold text-haze underline decoration-haze/40 underline-offset-4 hover:text-ivory">
             {t.skip}
           </button>
         </div>
-        <h2 id="tour-title" className="mt-3 font-display text-xl font-semibold text-ivory">
+        <h2 id="tour-title" className="mt-1 font-display text-2xl text-washi">
           {step.title}
         </h2>
         <p id="tour-body" className="mt-1.5 text-[0.95rem] leading-relaxed text-haze">
           {step.body}
         </p>
-        <div className="mt-5 flex items-center justify-between gap-3">
-          <div className="flex gap-1.5" aria-hidden>
-            {steps.map((_, i) => (
-              <span key={i} className={`h-1.5 rounded-full transition-all duration-300 ${i === index ? "w-5 bg-blush" : "w-1.5 bg-lavender/30"}`} />
-            ))}
-          </div>
-          <div className="flex gap-2">
+        <div className="mt-5">
+          <div className="flex justify-end gap-2">
             {index > 0 && (
-              <button type="button" onClick={() => go(-1)} className="glass-btn glass-btn--ghost glass-btn--icon !h-10 !min-h-10 !w-10" aria-label={t.back}>
-                <ArrowLeft className="h-4 w-4" />
+              <button type="button" onClick={() => go(-1)} className="plate plate--ghost plate--sm">
+                {t.back}
               </button>
             )}
-            <button ref={nextRef} type="button" onClick={() => go(1)} className="glass-btn glass-btn--primary glass-btn--sm !h-10">
+            <button ref={nextRef} type="button" onClick={() => go(1)} className="plate plate--primary plate--sm min-w-28">
               {last ? (final ? t.finish : t.done) : t.next}
-              {last ? <Check className="h-4 w-4" aria-hidden /> : <ArrowRight className="h-4 w-4" aria-hidden />}
             </button>
           </div>
         </div>
@@ -223,6 +217,12 @@ export function TourStage({ game, stage }: { game: GameId; stage: string }) {
   );
 }
 
+/** True while a tour still has to explain this screen. Clocks wait for it. */
+export function useTourHolds(game: GameId, stage: string): boolean {
+  const tour = useTour();
+  return tour.game === game && !tour.seen.includes(stage);
+}
+
 /** First visit offer: start the guided tour or skip it for good. */
 export function TourPrompt({ game, title }: { game: GameId; title: string }) {
   const t = useCopy(TOUR_UI);
@@ -243,24 +243,23 @@ export function TourPrompt({ game, title }: { game: GameId; title: string }) {
   };
 
   return (
-    <Modal open={open && !tour.game} onClose={skip} title={t.promptTitle(title)} eyebrow="Tutorial">
+    <Modal open={open && !tour.game} onClose={skip} title={t.promptTitle(title)}>
       <p className="text-haze">{t.promptBody}</p>
       <div className="mt-6 flex flex-col gap-3">
-        <GlassButton
+        <PlateButton
           variant="primary"
           size="lg"
           className="w-full"
-          icon={<GraduationCap className="h-4 w-4" />}
           onClick={() => {
             setOpen(false);
             startTour(game);
           }}
         >
           {t.promptStart}
-        </GlassButton>
-        <GlassButton variant="ghost" size="md" className="w-full" onClick={skip}>
+        </PlateButton>
+        <PlateButton variant="ghost" size="md" className="w-full" onClick={skip}>
           {t.promptSkip}
-        </GlassButton>
+        </PlateButton>
       </div>
     </Modal>
   );

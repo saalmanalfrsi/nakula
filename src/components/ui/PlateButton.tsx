@@ -7,14 +7,12 @@ import { playSound, type SoundName } from "@/lib/sound";
 import { haptic } from "@/lib/settings";
 import { useGate } from "@/components/transitions/Gate";
 
-export type GlassVariant = "primary" | "secondary" | "ghost" | "danger" | "red" | "blue";
-export type GlassSize = "sm" | "md" | "lg" | "icon";
+export type PlateVariant = "primary" | "secondary" | "ghost" | "danger" | "red" | "blue";
+export type PlateSize = "sm" | "md" | "lg" | "icon";
 
 interface CommonProps {
-  variant?: GlassVariant;
-  size?: GlassSize;
-  icon?: React.ReactNode;
-  iconRight?: React.ReactNode;
+  variant?: PlateVariant;
+  size?: PlateSize;
   loading?: boolean;
   sound?: SoundName | false;
   className?: string;
@@ -35,27 +33,26 @@ type LinkProps = CommonProps & {
   gate?: boolean;
 };
 
-export type GlassButtonProps = ButtonProps | LinkProps;
+export type PlateButtonProps = ButtonProps | LinkProps;
 
-function classes(variant: GlassVariant, size: GlassSize, className?: string) {
-  return `glass-btn glass-btn--${variant} glass-btn--${size} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blush/80 focus-visible:ring-offset-2 focus-visible:ring-offset-midnight ${className ?? ""}`;
+function classes(variant: PlateVariant, size: PlateSize, className?: string) {
+  return `plate plate--${variant} plate--${size} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blush/80 focus-visible:ring-offset-2 focus-visible:ring-offset-midnight ${className ?? ""}`;
 }
 
 /**
- * NAKULA's glass button. Works as a button or a link, plays a soft sound and a
+ * NAKULA's plate button, cut from washi or lacquer. Works as a button or a link, plays a soft sound and a
  * light haptic tap, and supports loading and disabled states.
  */
-export const GlassButton = forwardRef<HTMLButtonElement | HTMLAnchorElement, GlassButtonProps>(function GlassButton(
+export const PlateButton = forwardRef<HTMLButtonElement | HTMLAnchorElement, PlateButtonProps>(function PlateButton(
   props,
   ref,
 ) {
-  const { variant = "secondary", size = "md", icon, iconRight, loading, sound = "tap", className, children } = props;
+  const { variant = "secondary", size = "md", loading, sound = "tap", className, children } = props;
   const gateTo = useGate();
   const content = (
     <>
-      {loading ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> : icon}
+      {loading ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> : null}
       {children != null && <span className="relative">{children}</span>}
-      {!loading && iconRight}
     </>
   );
 
@@ -96,8 +93,6 @@ export const GlassButton = forwardRef<HTMLButtonElement | HTMLAnchorElement, Gla
   const {
     variant: _v,
     size: _s,
-    icon: _i,
-    iconRight: _ir,
     loading: _l,
     sound: _snd,
     className: _c,
@@ -109,8 +104,6 @@ export const GlassButton = forwardRef<HTMLButtonElement | HTMLAnchorElement, Gla
   } = props as ButtonProps;
   void _v;
   void _s;
-  void _i;
-  void _ir;
   void _l;
   void _snd;
   void _c;

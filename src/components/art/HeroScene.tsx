@@ -1,9 +1,11 @@
 "use client";
 
-import { motion, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform, type MotionValue } from "motion/react";
+import { motion, useMotionValue, useScroll, useSpring, useTransform, type MotionValue } from "motion/react";
 import { useEffect } from "react";
 import { mulberry32 } from "@/lib/random";
-import { Fireflies, Petals, Stars } from "./Atmosphere";
+import { useCalmMotion } from "@/lib/useCalmMotion";
+import { WindPetals } from "@/components/valley/WindPetals";
+import { Fireflies, Stars } from "./Atmosphere";
 import { Blossoms, cloudPath, Conifers, FlowerBush, Pagoda, qPoint } from "./scene-parts";
 import { useUid } from "./useUid";
 
@@ -77,28 +79,29 @@ function Moon({ u }: { u: string }) {
     <Svg>
       <defs>
         <radialGradient id={`${u}halo`} cx="0.5" cy="0.5" r="0.5">
-          <stop offset="0" stopColor="#ffe0ee" stopOpacity="0.7" />
-          <stop offset="0.38" stopColor="#f4b4d6" stopOpacity="0.26" />
+          <stop offset="0" stopColor="#ffe0ee" stopOpacity="0.75" />
+          <stop offset="0.4" stopColor="#f4b4d6" stopOpacity="0.28" />
           <stop offset="1" stopColor="#f4b4d6" stopOpacity="0" />
         </radialGradient>
         <radialGradient id={`${u}moon`} cx="0.42" cy="0.38" r="0.7">
-          <stop offset="0" stopColor="#fff8f5" />
-          <stop offset="0.6" stopColor="#fcdce7" />
-          <stop offset="1" stopColor="#f1bad5" />
+          <stop offset="0" stopColor="#fffaf6" />
+          <stop offset="0.6" stopColor="#fde1e6" />
+          <stop offset="1" stopColor="#f3bcd2" />
         </radialGradient>
       </defs>
-      <circle className="anim-glow" cx="700" cy="292" r="380" fill={`url(#${u}halo)`} />
-      <circle cx="700" cy="292" r="118" fill={`url(#${u}moon)`} />
-      <g fill="#eebfd6" opacity="0.4">
-        <circle cx="664" cy="262" r="17" />
-        <circle cx="736" cy="318" r="11" />
-        <circle cx="690" cy="330" r="7" />
-        <circle cx="748" cy="252" r="6" />
+      <g className="hero-moon">
+        <circle className="anim-glow" cx="790" cy="436" r="400" fill={`url(#${u}halo)`} />
+        <circle cx="790" cy="436" r="148" fill={`url(#${u}moon)`} />
+        <g fill="#eebfd2" opacity="0.45">
+          <circle cx="742" cy="392" r="21" />
+          <circle cx="842" cy="418" r="13" />
+          <circle cx="806" cy="368" r="8" />
+          <circle cx="716" cy="446" r="9" />
+        </g>
       </g>
       <g fill="#f8cfe0">
-        <path d="M486 322C590 314 700 312 880 318C900 319 900 328 880 329C700 334 590 334 486 330C470 329 470 323 486 322Z" opacity="0.82" />
-        <path d="M600 350C680 345 780 346 940 351C956 352 956 359 940 360C780 364 680 363 600 358C588 357 588 351 600 350Z" opacity="0.6" />
-        <path d="M560 268C610 265 660 265 720 268C730 269 730 274 720 275C660 277 610 277 560 274C552 273 552 269 560 268Z" opacity="0.45" />
+        <path d="M560 470C660 462 780 460 980 466C1002 467 1002 477 980 478C780 483 660 483 560 478C542 477 542 471 560 470Z" opacity="0.7" />
+        <path d="M640 402C720 398 800 398 900 402C914 403 914 409 900 410C800 413 720 413 640 410C626 409 626 403 640 402Z" opacity="0.4" />
       </g>
     </Svg>
   );
@@ -118,8 +121,8 @@ function Clouds({ u }: { u: string }) {
         </linearGradient>
       </defs>
       <g className="anim-mist" style={{ "--dur": "38s" } as React.CSSProperties}>
-        <path d={cloudPath(1060, 236, [[70, 0.9], [110, 1.1], [150, 1.25], [120, 1], [100, 0.9], [140, 1.1], [90, 0.8]])} fill={`url(#${u}cloud2)`} opacity="0.85" />
-        <path d={cloudPath(1130, 262, [[90, 1], [130, 1.3], [110, 1.1], [150, 1.2], [120, 0.9], [100, 0.8]])} fill={`url(#${u}cloud)`} />
+        <path d={cloudPath(1060, 196, [[70, 0.9], [110, 1.1], [150, 1.25], [120, 1], [100, 0.9], [140, 1.1], [90, 0.8]])} fill={`url(#${u}cloud2)`} opacity="0.85" />
+        <path d={cloudPath(1130, 222, [[90, 1], [130, 1.3], [110, 1.1], [150, 1.2], [120, 0.9], [100, 0.8]])} fill={`url(#${u}cloud)`} />
         <path d={cloudPath(-80, 176, [[110, 0.9], [130, 1.15], [100, 1], [120, 0.9]])} fill={`url(#${u}cloud2)`} opacity="0.7" />
         <path d={cloudPath(-40, 204, [[90, 1], [120, 1.2], [90, 0.9]])} fill={`url(#${u}cloud)`} opacity="0.8" />
         <path d={cloudPath(960, 120, [[50, 0.8], [70, 1], [60, 0.8]])} fill={`url(#${u}cloud)`} opacity="0.45" />
@@ -133,32 +136,23 @@ function FarMountains({ u }: { u: string }) {
     <Svg>
       <defs>
         <linearGradient id={`${u}far`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#b48ad1" />
-          <stop offset="0.6" stopColor="#d3a5d9" />
-          <stop offset="1" stopColor="#e7b8dc" />
-        </linearGradient>
-        <linearGradient id={`${u}ray`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#fff0f7" stopOpacity="0.5" />
-          <stop offset="1" stopColor="#fff0f7" stopOpacity="0" />
+          <stop offset="0" stopColor="#a87fcb" />
+          <stop offset="0.6" stopColor="#b98bcb" />
+          <stop offset="1" stopColor="#c99bd0" />
         </linearGradient>
       </defs>
       <path
-        d="M-160 640L-160 470L-40 455L60 440L120 415L170 432L230 388L300 330L350 358L410 300L470 262L520 228L562 260L600 286L640 298L700 340L760 312L820 282L862 262L905 290L960 318L1020 338L1080 316L1140 296L1190 304L1240 328L1300 346L1380 356L1450 336L1540 318L1620 332L1760 350L1760 640Z"
+        d="M-160 640L-160 430L-40 410L60 392L120 366L170 384L230 342L300 292L350 320L410 268L452 246L500 284L548 330L600 388L650 440L710 486L790 506L870 488L930 452L1000 424L1060 436L1130 392L1200 352L1262 318L1310 344L1370 300L1424 272L1480 306L1540 330L1620 318L1760 344L1760 640Z"
         fill={`url(#${u}far)`}
       />
       <g fill="#f3d0ea" opacity="0.5">
-        <path d="M520 228L562 260L600 286L566 284L538 258Z" />
-        <path d="M862 262L820 282L760 312L800 308L842 284Z" />
-        <path d="M300 330L350 358L410 300L380 340L340 352Z" opacity="0.6" />
-        <path d="M1140 296L1190 304L1240 328L1196 318Z" opacity="0.6" />
+        <path d="M452 246L500 284L548 330L512 322L470 278Z" />
+        <path d="M1424 272L1370 300L1310 344L1356 330L1400 292Z" />
+        <path d="M1262 318L1200 352L1130 392L1186 372L1236 336Z" opacity="0.7" />
+        <path d="M300 292L350 320L410 268L378 312L340 318Z" opacity="0.6" />
       </g>
       <g opacity="0.85">
         <Pagoda x={224} base={398} width={30} tiers={4} tierH={12} fill="#a47ec6" roof="#9472bb" />
-      </g>
-      <g className="anim-glow" style={{ mixBlendMode: "screen" }} opacity="0.26">
-        <path d="M760 250L1180 760L1060 760L700 300Z" fill={`url(#${u}ray)`} />
-        <path d="M800 240L1440 700L1330 720L760 290Z" fill={`url(#${u}ray)`} opacity="0.7" />
-        <path d="M660 260L520 760L420 760L620 300Z" fill={`url(#${u}ray)`} opacity="0.5" />
       </g>
     </Svg>
   );
@@ -169,8 +163,8 @@ function MidMountains({ u }: { u: string }) {
     <Svg>
       <defs>
         <linearGradient id={`${u}mid`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#7a56a6" />
-          <stop offset="1" stopColor="#ad86c8" />
+          <stop offset="0" stopColor="#6b4899" />
+          <stop offset="1" stopColor="#8c64b0" />
         </linearGradient>
         <radialGradient id={`${u}mist`} cx="0.5" cy="0.5" r="0.5">
           <stop offset="0" stopColor="#f7e1f4" stopOpacity="0.65" />
@@ -178,16 +172,14 @@ function MidMountains({ u }: { u: string }) {
         </radialGradient>
       </defs>
       <path
-        d="M-160 740L-160 540L-40 528L40 512L110 486L170 500L230 470L300 494L380 516L460 506L540 528L620 518L700 540L780 524L860 506L930 476L1000 446L1060 408L1120 362L1180 318L1240 284L1300 262L1350 250L1400 270L1450 300L1510 296L1580 318L1640 330L1760 345L1760 740Z"
+        d="M-160 740L-160 520L-40 506L40 492L110 470L170 484L230 458L300 480L380 500L460 504L540 530L620 548L700 566L790 572L880 562L960 540L1040 520L1130 508L1210 488L1290 462L1350 436L1400 416L1440 404L1490 400L1530 402L1580 418L1640 436L1760 452L1760 740Z"
         fill={`url(#${u}mid)`}
       />
-      <path d="M1350 250L1300 262L1240 284L1180 318L1232 316L1290 288L1330 266Z" fill="#c7a1dc" opacity="0.55" />
-      <path d="M1000 446L1060 408L1120 362L1090 410L1040 438Z" fill="#c7a1dc" opacity="0.35" />
-      <Pagoda x={1342} base={256} width={78} tiers={3} tierH={24} fill="#5f4189" roof="#4b3277" glow="#ffcf8a" />
-      <rect x="1296" y="254" width="92" height="12" fill="#563b80" />
+      <path d="M1440 404L1400 416L1350 436L1290 462L1344 452L1396 428Z" fill="#c7a1dc" opacity="0.5" />
+      <Pagoda x={1508} base={406} width={72} tiers={3} tierH={24} fill="#5f4189" roof="#4b3277" glow="#ffcf8a" />
+      <rect x="1466" y="403" width="86" height="11" fill="#563b80" />
       <g className="anim-mist" style={{ "--dur": "26s" } as React.CSSProperties}>
         <ellipse cx="420" cy="560" rx="620" ry="46" fill={`url(#${u}mist)`} />
-        <ellipse cx="1180" cy="540" rx="560" ry="54" fill={`url(#${u}mist)`} />
       </g>
     </Svg>
   );
@@ -221,7 +213,6 @@ function NearForest({ u }: { u: string }) {
       />
       <Conifers seed={21} count={34} x0={860} x1={1720} baseAt={hill} minH={34} maxH={86} fill="#3f2a68" />
       <Conifers seed={22} count={14} x0={-120} x1={240} baseAt={hill} minH={30} maxH={70} fill="#3f2a68" />
-      <Pagoda x={1548} base={604} width={46} tiers={4} tierH={22} fill="#4f3683" roof="#3e2a6c" glow="#ffc07a" />
 
       {/* Torii gate */}
       <g>
@@ -431,7 +422,7 @@ function ShrineHill({ u }: { u: string }) {
         const w = next - px - 12 - 6;
         return (
           <g key={px}>
-            <rect x={px + 15} y="470" width={w} height="96" fill={`url(#${u}paper)`} opacity={i === 1 || i === 2 ? 1 : 0.85} />
+            <rect x={px + 15} y="470" width={w} height="96" fill={`url(#${u}paper)`} className="hero-light" style={{ "--at": `${1 + i * 0.16}s` } as React.CSSProperties} />
             <path
               d={Array.from({ length: 6 }, (_, k) => `M${px + 15} ${470 + (k + 1) * 14}h${w}`).join("") + Array.from({ length: 3 }, (_, k) => `M${px + 15 + ((k + 1) * w) / 4} 470v96`).join("")}
               stroke="#9a5630"
@@ -582,8 +573,8 @@ function Sakura({ u }: { u: string }) {
         <path d="M-80 170C20 172 80 204 122 262" strokeWidth="11" />
         <path d="M40 18C80 -10 140 -22 210 -32" strokeWidth="8" />
         <path d="M200 160C226 150 250 160 268 150" strokeWidth="4" />
-        <path d="M1760 410C1700 420 1660 440 1612 470" strokeWidth="10" />
-        <path d="M1640 452C1620 490 1612 520 1590 548" strokeWidth="5" />
+        <path d="M1860 330C1800 342 1760 362 1722 396" strokeWidth="10" />
+        <path d="M1746 376C1728 410 1722 436 1708 462" strokeWidth="5" />
       </g>
       <Blossoms
         seed={41}
@@ -593,14 +584,15 @@ function Sakura({ u }: { u: string }) {
           [92, -4], [252, -6], [384, -8], [470, 10],
         ]}
       />
-      <Blossoms seed={42} centers={[[1640, 420], [1600, 470], [1580, 530], [1700, 400], [1690, 470]]} spread={40} />
+      <Blossoms seed={42} centers={[[1748, 356], [1716, 404], [1702, 456], [1806, 330], [1790, 396]]} spread={38} />
     </Svg>
   );
 }
 
-export function HeroScene({ className = "" }: { className?: string }) {
+/** Children stand between the mountains and the forest, so trees and the gate overlap them. */
+export function HeroScene({ className = "", children }: { className?: string; children?: React.ReactNode }) {
   const u = useUid("hs");
-  const reduce = useReducedMotion();
+  const reduce = useCalmMotion();
   const px = useMotionValue(0);
   const py = useMotionValue(0);
   const sx = useSpring(px, { stiffness: 38, damping: 16, mass: 0.8 });
@@ -622,8 +614,8 @@ export function HeroScene({ className = "" }: { className?: string }) {
 
   const p = { sx, sy, scroll };
   return (
-    <div aria-hidden className={`pointer-events-none absolute inset-0 overflow-hidden ${className}`}>
-      <div className="scene-frame absolute bottom-0 h-full">
+    <div aria-hidden className={`valley-scene pointer-events-none absolute inset-0 overflow-hidden ${className}`}>
+      <div className="scene-frame">
         <Layer depth={0} {...p}>
           <Sky u={u} />
         </Layer>
@@ -640,6 +632,11 @@ export function HeroScene({ className = "" }: { className?: string }) {
         <Layer depth={0.2} {...p}>
           <MidMountains u={u} />
         </Layer>
+      </div>
+      <Layer depth={0.26} {...p}>
+        {children}
+      </Layer>
+      <div className="scene-frame">
         <Layer depth={0.32} {...p}>
           <NearForest u={u} />
         </Layer>
@@ -657,7 +654,7 @@ export function HeroScene({ className = "" }: { className?: string }) {
           <Sakura u={u} />
         </Layer>
       </div>
-      <Petals count={20} seed={4} />
+      <WindPetals />
     </div>
   );
 }
