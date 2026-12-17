@@ -1,7 +1,8 @@
 /**
  * Guided tutorial steps for every game, grouped by screen. Each step points at
  * an element with a matching `data-tour` attribute; without a target the step
- * is shown in the middle of the screen.
+ * is shown in the middle of the screen. Screens whose name ends in "Typed"
+ * belong to rooms, where clues are written instead of said.
  */
 
 import { defineCopy } from "@/lib/copy";
@@ -34,14 +35,20 @@ export const TOURS = defineCopy<Record<GameId, GameTour>>({
       ],
       handoff: [
         { target: "pass", title: "Pass the phone", body: "Give the phone to the Spymaster named here. Everyone else looks away." },
-        { target: "hold", title: "Press and hold", body: "Hold to open the secret key. A quick tap does nothing." },
+        { target: "open", title: "Open the key", body: "Only the Spymaster taps here." },
       ],
       spymaster: [
         { target: "key", title: "The secret key", body: "Red and blue are agents. Beige are villagers. The dark card is the Assassin." },
         { target: "clock", title: "The clock", body: "Give your clue before the incense burns out. Need longer? Add 30 seconds." },
+        { target: "count", title: "Say one word", body: "Out loud, so everyone hears it. Then pick how many of your cards it points to." },
+        { target: "give", title: "Hide the key", body: "The key closes and your team sees the board." },
+      ],
+      spymasterTyped: [
+        { target: "key", title: "The secret key", body: "Red and blue are agents. Beige are villagers. The dark card is the Assassin." },
+        { target: "clock", title: "The clock", body: "Give your clue before the incense burns out. Need longer? Add 30 seconds." },
         { target: "clue", title: "One word clue", body: "Write one word that links several of your cards." },
         { target: "count", title: "How many?", body: "Pick how many cards the clue points to." },
-        { target: "give", title: "Give the clue", body: "The key hides and your team sees the board." },
+        { target: "give", title: "Give the clue", body: "It shows up on every phone at once." },
       ],
       guess: [
         { target: "clue-bar", title: "The clue", body: "Your Spymaster's word and number. You get one bonus guess." },
@@ -58,16 +65,20 @@ export const TOURS = defineCopy<Record<GameId, GameTour>>({
       ],
       words: [
         { target: "pass", title: "Team only", body: "Only the named team looks. The other team turns away." },
-        { target: "hold", title: "Press and hold", body: "Hold to see your team's secret words." },
+        { target: "open", title: "Open together", body: "Tap once the whole team is looking." },
       ],
       wordsOpen: [{ target: "words", title: "Your four words", body: "Remember the number of each word. Codes point to these numbers." }],
-      handoff: [{ target: "hold", title: "The Encoder", body: "Only the Encoder holds to see this round's code." }],
+      handoff: [{ target: "open", title: "The Encoder", body: "Only the Encoder sees this round's code." }],
       encode: [
-        { target: "code", title: "Your code", body: "Give one clue per digit, hinting at the word with that number." },
-        { target: "share", title: "Share", body: "Then read the clues aloud. Never say your words." },
+        { target: "code", title: "Your code", body: "Say one clue out loud for each word, from top to bottom. Never say the words themselves." },
+        { target: "share", title: "Hide the code", body: "Tap when everyone has heard all three." },
+      ],
+      encodeTyped: [
+        { target: "code", title: "Your code", body: "Write one clue per digit, hinting at the word with that number." },
+        { target: "share", title: "Share", body: "Both teams read your clues, so stay subtle." },
       ],
       intercept: [
-        { target: "clues", title: "Intercept", body: "The rival team guesses the code first, using these clues and old notes." },
+        { target: "clues", title: "Intercept", body: "The rival team guesses the code first, from the clues and the earlier rounds." },
         { target: "picker", title: "Pick digits", body: "Tap digits in order. Tap a wheel to free it." },
       ],
       decode: [{ target: "picker", title: "Decode", body: "Now the Encoder's team guesses its own code." }],
@@ -80,13 +91,13 @@ export const TOURS = defineCopy<Record<GameId, GameTour>>({
         { target: "start", title: "Start", body: "Tap here when everyone is ready." },
       ],
       reveal: [
-        { target: "pass", title: "Your secret", body: "Each player holds to see their word alone, then passes the phone on." },
-        { target: "hold", title: "Press and hold", body: "A quick tap never reveals anything." },
+        { target: "pass", title: "Your secret", body: "Each player looks at their word alone, then passes the phone on." },
+        { target: "open", title: "Open the curtain", body: "Check that nobody is peeking, then tap." },
       ],
       clues: [
         { target: "speaker", title: "Say one word", body: "Out loud, describe your secret with one word. Not too obvious." },
-        { target: "note", title: "Note it", body: "Optional. Notes help everyone remember." },
       ],
+      cluesTyped: [{ target: "clue", title: "One word", body: "Describe your secret with one word when it is your turn. Not too obvious." }],
       discuss: [
         { target: "log", title: "Discuss", body: "Who sounds off? Debate the clues." },
         { target: "vote", title: "Vote", body: "Start the vote when the table is ready." },
@@ -98,11 +109,16 @@ export const TOURS = defineCopy<Record<GameId, GameTour>>({
         { target: "settings", title: "Goal", body: "Choose the score needed to win." },
         { target: "start", title: "Start", body: "Tap here when everyone is ready." },
       ],
-      handoff: [{ target: "hold", title: "The Seer", body: "Only the Seer holds to see the hidden target." }],
+      handoff: [{ target: "open", title: "The Seer", body: "Only the Seer sees the hidden target." }],
       seer: [
         { target: "dial", title: "The target", body: "The center band is worth 4 points, the outer bands 3 and 2." },
         { target: "redraw", title: "New card", body: "Tricky pair? Draw another one." },
-        { target: "clue", title: "Your clue", body: "A word or phrase that sits right at the target between the two ideas." },
+        { target: "clue", title: "Your clue", body: "Say something that sits right at the target between the two ideas, then hide it." },
+      ],
+      seerTyped: [
+        { target: "dial", title: "The target", body: "The center band is worth 4 points, the outer bands 3 and 2." },
+        { target: "redraw", title: "New card", body: "Tricky pair? Draw another one." },
+        { target: "clue", title: "Your clue", body: "Write a word or phrase that sits right at the target between the two ideas." },
       ],
       guess: [
         { target: "dial", title: "Turn the dial", body: "Drag the needle to where you think the target is." },
@@ -122,14 +138,20 @@ export const TOURS = defineCopy<Record<GameId, GameTour>>({
       ],
       handoff: [
         { target: "pass", title: "Oper HP", body: "Berikan HP ke Spymaster yang disebut di sini. Yang lain jangan melihat." },
-        { target: "hold", title: "Tekan dan tahan", body: "Tahan untuk membuka kunci rahasia. Ketukan singkat tidak membuka apa pun." },
+        { target: "open", title: "Buka kuncinya", body: "Hanya Spymaster yang mengetuk ini." },
       ],
       spymaster: [
         { target: "key", title: "Kunci rahasia", body: "Merah dan biru adalah agen. Krem adalah warga. Kartu gelap adalah Assassin." },
         { target: "clock", title: "Waktu petunjuk", body: "Beri petunjuk sebelum dupanya habis. Kurang lama? Tambah 30 detik." },
+        { target: "count", title: "Ucapkan satu kata", body: "Yang keras, biar semua dengar. Lalu pilih berapa kartu yang dimaksud." },
+        { target: "give", title: "Tutup kuncinya", body: "Kunci tertutup dan timmu melihat papan." },
+      ],
+      spymasterTyped: [
+        { target: "key", title: "Kunci rahasia", body: "Merah dan biru adalah agen. Krem adalah warga. Kartu gelap adalah Assassin." },
+        { target: "clock", title: "Waktu petunjuk", body: "Beri petunjuk sebelum dupanya habis. Kurang lama? Tambah 30 detik." },
         { target: "clue", title: "Petunjuk satu kata", body: "Tulis satu kata yang menghubungkan beberapa kartumu." },
         { target: "count", title: "Berapa kartu?", body: "Pilih berapa kartu yang dimaksud petunjukmu." },
-        { target: "give", title: "Kirim petunjuk", body: "Kunci tertutup dan timmu melihat papan." },
+        { target: "give", title: "Kirim petunjuk", body: "Langsung muncul di semua HP." },
       ],
       guess: [
         { target: "clue-bar", title: "Petunjuk", body: "Kata dan angka dari Spymaster. Kamu dapat satu tebakan bonus." },
@@ -146,16 +168,20 @@ export const TOURS = defineCopy<Record<GameId, GameTour>>({
       ],
       words: [
         { target: "pass", title: "Khusus tim", body: "Hanya tim yang disebut boleh melihat. Tim lain berbalik." },
-        { target: "hold", title: "Tekan dan tahan", body: "Tahan untuk melihat kata rahasia timmu." },
+        { target: "open", title: "Buka bersama", body: "Ketuk saat satu tim sudah berkumpul." },
       ],
       wordsOpen: [{ target: "words", title: "Empat katamu", body: "Ingat nomor tiap kata. Kode menunjuk nomor ini." }],
-      handoff: [{ target: "hold", title: "Penyandi", body: "Hanya Penyandi yang menahan tombol untuk melihat kode ronde ini." }],
+      handoff: [{ target: "open", title: "Penyandi", body: "Hanya Penyandi yang melihat kode ronde ini." }],
       encode: [
-        { target: "code", title: "Kodemu", body: "Beri satu petunjuk per angka, mengarah ke kata bernomor itu." },
-        { target: "share", title: "Bagikan", body: "Lalu bacakan petunjuknya. Jangan sebut katamu." },
+        { target: "code", title: "Kodemu", body: "Ucapkan satu petunjuk untuk tiap kata, urut dari atas. Jangan sebut katanya." },
+        { target: "share", title: "Tutup kodenya", body: "Ketuk saat semua sudah mendengar ketiganya." },
+      ],
+      encodeTyped: [
+        { target: "code", title: "Kodemu", body: "Tulis satu petunjuk per angka, mengarah ke kata bernomor itu." },
+        { target: "share", title: "Bagikan", body: "Kedua tim membaca petunjukmu, jadi jangan terlalu jelas." },
       ],
       intercept: [
-        { target: "clues", title: "Sadap", body: "Tim lawan menebak kodenya lebih dulu dari petunjuk dan catatan lama." },
+        { target: "clues", title: "Sadap", body: "Tim lawan menebak kodenya lebih dulu dari petunjuk dan ronde sebelumnya." },
         { target: "picker", title: "Pilih angka", body: "Ketuk angka berurutan. Ketuk roda untuk mengosongkannya." },
       ],
       decode: [{ target: "picker", title: "Pecahkan", body: "Sekarang tim Penyandi menebak kodenya sendiri." }],
@@ -168,13 +194,13 @@ export const TOURS = defineCopy<Record<GameId, GameTour>>({
         { target: "start", title: "Mulai", body: "Ketuk di sini saat semua siap." },
       ],
       reveal: [
-        { target: "pass", title: "Rahasiamu", body: "Tiap pemain menahan tombol untuk melihat katanya sendiri, lalu mengoper HP." },
-        { target: "hold", title: "Tekan dan tahan", body: "Ketukan singkat tidak membuka apa pun." },
+        { target: "pass", title: "Rahasiamu", body: "Tiap pemain melihat katanya sendirian, lalu mengoper HP." },
+        { target: "open", title: "Buka tirainya", body: "Pastikan tidak ada yang mengintip, lalu ketuk." },
       ],
       clues: [
         { target: "speaker", title: "Sebut satu kata", body: "Ucapkan satu kata tentang rahasiamu. Jangan terlalu jelas." },
-        { target: "note", title: "Catat", body: "Opsional. Catatan membantu semua mengingat." },
       ],
+      cluesTyped: [{ target: "clue", title: "Satu kata", body: "Saat giliranmu, tulis satu kata tentang rahasiamu. Jangan terlalu jelas." }],
       discuss: [
         { target: "log", title: "Diskusi", body: "Siapa yang terdengar aneh? Bahas petunjuknya." },
         { target: "vote", title: "Voting", body: "Mulai voting saat semua siap." },
@@ -186,11 +212,16 @@ export const TOURS = defineCopy<Record<GameId, GameTour>>({
         { target: "settings", title: "Target skor", body: "Pilih skor untuk menang." },
         { target: "start", title: "Mulai", body: "Ketuk di sini saat semua siap." },
       ],
-      handoff: [{ target: "hold", title: "Peramal", body: "Hanya Peramal yang menahan tombol untuk melihat target tersembunyi." }],
+      handoff: [{ target: "open", title: "Peramal", body: "Hanya Peramal yang melihat target tersembunyi." }],
       seer: [
         { target: "dial", title: "Target", body: "Pita tengah bernilai 4 poin, pita luar 3 dan 2." },
         { target: "redraw", title: "Kartu baru", body: "Pasangannya sulit? Ambil yang lain." },
-        { target: "clue", title: "Petunjukmu", body: "Kata atau frasa yang pas di titik target di antara dua ide." },
+        { target: "clue", title: "Petunjukmu", body: "Sebutkan sesuatu yang pas di titik target di antara dua ide, lalu tutup." },
+      ],
+      seerTyped: [
+        { target: "dial", title: "Target", body: "Pita tengah bernilai 4 poin, pita luar 3 dan 2." },
+        { target: "redraw", title: "Kartu baru", body: "Pasangannya sulit? Ambil yang lain." },
+        { target: "clue", title: "Petunjukmu", body: "Tulis kata atau frasa yang pas di titik target di antara dua ide." },
       ],
       guess: [
         { target: "dial", title: "Putar dial", body: "Geser jarum ke tempat yang kamu kira target." },

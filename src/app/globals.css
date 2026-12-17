@@ -257,18 +257,6 @@ button:disabled {
   --lit: var(--plate-blue-hi);
 }
 
-/* Vermilion ink that fills a plate while it is held. */
-.hold-fill {
-  border: 1px solid transparent;
-  border-image: var(--plate-shu) 16 fill / var(--cut) / 0 stretch;
-}
-.plate--red .hold-fill {
-  border-image-source: var(--plate-red-hi);
-}
-.plate--blue .hold-fill {
-  border-image-source: var(--plate-blue-hi);
-}
-
 .plate--sm {
   --cut: 11px;
   min-height: 2.6rem;
@@ -305,6 +293,24 @@ button:disabled {
 .float-bar {
   border: 1px solid transparent;
   border-image: var(--bar-lacquer) 16 fill / 15px / 0 stretch;
+}
+
+/* Settings hang from the bar they belong to. */
+.tray {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: min(100%, 22rem);
+  max-height: calc(100svh - 9.5rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1rem 1.25rem;
+  outline: none;
+}
+@media (max-width: 479px) {
+  .tray {
+    width: 100%;
+  }
 }
 
 /* ───────────────────────── Form controls ───────────────────────── */
@@ -654,10 +660,10 @@ html[data-motion="reduced"] :is(.hero-moon, .hero-letter, .hero-light, .hero-in)
 /* Codebreakers boards scale so every card stays in view. Widths are solved
    from the free height: rows times card height plus gaps. */
 .board-25 {
-  max-width: max(260px, min(100%, calc((100svh - 314px) * 5 / 6 + 24px)));
+  max-width: max(260px, min(100%, calc((100svh - 314px - var(--foot, 0px)) * 5 / 6 + 24px)));
 }
 .board-20 {
-  max-width: max(260px, min(100%, calc((100svh - 314px) * 4 / 5 + 18px)));
+  max-width: max(260px, min(100%, calc((100svh - 314px - var(--foot, 0px)) * 4 / 5 + 18px)));
 }
 @media (min-width: 600px) and (max-height: 500px) {
   .board-25,
@@ -667,10 +673,10 @@ html[data-motion="reduced"] :is(.hero-moon, .hero-letter, .hero-light, .hero-in)
 }
 @media (min-width: 768px) and (min-height: 501px) {
   .board-25 {
-    max-width: max(520px, min(1000px, calc((100svh - 380px) * 1.5 + 48px)));
+    max-width: max(520px, min(1000px, calc((100svh - 380px - var(--foot, 0px)) * 1.5 + 48px)));
   }
   .board-20 {
-    max-width: max(520px, min(1000px, calc((100svh - 366px) * 1.875 + 48px)));
+    max-width: max(520px, min(1000px, calc((100svh - 366px - var(--foot, 0px)) * 1.875 + 48px)));
   }
 }
 }

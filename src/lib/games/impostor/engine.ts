@@ -178,6 +178,10 @@ export type ImpAction =
   | { type: "moreClues" }
   | { type: "startVote" }
   | { type: "castVote"; voterId: string; targetId: string }
+  /** A ballot sent from the voter's own phone, in any order. */
+  | { type: "ballot"; voterId: string; targetId: string }
+  /** Counts the ballots that are in, without the missing ones. */
+  | { type: "closeVote" }
   | { type: "openVote"; targetId: string | null }
   | { type: "resolveTally"; now: number }
   | { type: "lastGuess"; correct: boolean; now: number };
@@ -228,6 +232,16 @@ export function impReducer(state: ImpState, action: ImpAction): ImpState {
       }
       return { ...state, votes, phase: { kind: "vote", index } };
     }
+    case "ballot": {
+      if (state.phase.kind !== "vote") return state;
+      const { voterId, targetId } = action;
+      if (voterId === targetId || !state.alive.includes(voterId) || !state.alive.includes(targetId)) return state;
+      const votes = { ...state.votes, [voterId]: targetId };
+      const done = state.alive.every((id) => votes[id]);
+      return { ...state, votes, phase: done ? { kind: "tally", tally: tallyVotes(votes, state.impostorIds) } : state.phase };
+    }
+    case "closeVote":
+      return state.phase.kind === "vote" ? { ...state, phase: { kind: "tally", tally: tallyVotes(state.votes, state.impostorIds) } } : state;
     case "openVote": {
       if (state.phase.kind !== "openVote") return state;
       if (action.targetId === null) {
@@ -280,6 +294,16 @@ export function impReducer(state: ImpState, action: ImpAction): ImpState {
     default:
       return state;
   }
+}
+
+/** Compares a guessed word with the real one, forgiving case, accents and spaces. */
+export function sameWord(a: string, b: string): boolean {
+  const plain = (s: string) =>
+    s
+      .toLowerCase()
+      .normalize("NFKD")
+      .replace(/[^a-z0-9]/g, "");
+  return plain(a) === plain(b);
 }
 
 /** Never resume on a private screen. Private reveals restart at a pass screen. */

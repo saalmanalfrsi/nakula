@@ -25,11 +25,11 @@ const SITE_URL = "https://nakula.vercel.app";
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: "NAKULA",
-  description: "A fantasy party game platform. Gather your friends around one phone and play Codebreakers, Cipher, The Impostor and Resonance.",
+  description: "Four fantasy party games for a room full of friends: Codebreakers, Cipher, The Impostor and Resonance.",
   applicationName: "NAKULA",
   openGraph: {
     title: "NAKULA",
-    description: "A fantasy party game platform. One phone, a room full of friends.",
+    description: "Four fantasy party games for a room full of friends.",
     url: SITE_URL,
     siteName: "NAKULA",
     type: "website",
@@ -37,7 +37,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "NAKULA",
-    description: "A fantasy party game platform. One phone, a room full of friends.",
+    description: "Four fantasy party games for a room full of friends.",
   },
   appleWebApp: {
     capable: true,

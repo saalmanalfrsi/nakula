@@ -53,7 +53,7 @@ export function makePlayer(rng: Rng, team: Team, name = ""): RosterPlayer {
 }
 
 /** Shuffle players into two even teams and crown the first of each as leader. */
-export function balanceTeams(players: RosterPlayer[], rng: Rng): RosterPlayer[] {
+export function balanceTeams<T extends RosterPlayer>(players: T[], rng: Rng): T[] {
   const mixed = shuffle(players, rng);
   const startTeam: Team = rng() < 0.5 ? "red" : "blue";
   const assigned = mixed.map((p, i) => ({
@@ -96,7 +96,7 @@ export function resizeRoster(players: RosterPlayer[], count: number, rng: Rng): 
 }
 
 /** Every team with players gets exactly one leader. */
-export function ensureLeaders(players: RosterPlayer[]): RosterPlayer[] {
+export function ensureLeaders<T extends RosterPlayer>(players: T[]): T[] {
   const next = players.map((p) => ({ ...p }));
   for (const team of TEAMS) {
     const members = next.filter((p) => p.team === team);
@@ -107,18 +107,18 @@ export function ensureLeaders(players: RosterPlayer[]): RosterPlayer[] {
   return next;
 }
 
-export function moveToTeam(players: RosterPlayer[], id: string, team: Team): RosterPlayer[] {
+export function moveToTeam<T extends RosterPlayer>(players: T[], id: string, team: Team): T[] {
   return ensureLeaders(players.map((p) => (p.id === id ? { ...p, team, leader: false } : p)));
 }
 
-export function setLeader(players: RosterPlayer[], id: string): RosterPlayer[] {
+export function setLeader<T extends RosterPlayer>(players: T[], id: string): T[] {
   const target = players.find((p) => p.id === id);
   if (!target) return players;
   return players.map((p) => (p.team === target.team ? { ...p, leader: p.id === id } : p));
 }
 
 /** Returns the first team that is too small, or null when both teams can play. */
-export function validateTeams(players: RosterPlayer[], minPerTeam = 2): { team: Team; min: number } | null {
+export function validateTeams(players: { team: Team }[], minPerTeam = 2): { team: Team; min: number } | null {
   for (const team of TEAMS) {
     const count = players.filter((p) => p.team === team).length;
     if (count < minPerTeam) return { team, min: minPerTeam };

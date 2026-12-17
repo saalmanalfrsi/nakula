@@ -1,9 +1,10 @@
 "use client";
 
-import { ResultsActions, ResultsHero, ResultsSection, Stats, useDuration } from "@/components/game/ResultsParts";
+import { ResultsHero, ResultsSection, Stats, useDuration } from "@/components/game/ResultsParts";
 import { defineCopy, useCopy } from "@/lib/i18n";
+import { recordGame } from "@/lib/stats";
 import { COMMON } from "@/lib/strings";
-import type { Team } from "@/lib/games/teams";
+import { otherTeam, TEAM_LABEL, type Team } from "@/lib/games/teams";
 import { spymasterBoard, summarize, type CbState } from "@/lib/games/codebreakers/engine";
 import { BoardCell, BoardGrid } from "./Board";
 import { CARD_COPY, IDENTITY_META, KeyCard } from "./CodeCard";
@@ -14,22 +15,22 @@ const COPY = defineCopy({
     completeSub: (winner: string, n: number) => `${winner} found all ${n} agents.`,
     found: (team: string) => `${team} found`,
     bestClue: "Clue of the game",
+    bestTurn: "Turn of the game",
     foundWords: (words: string) => `Found ${words}`,
     key: "The full key",
-    history: "Clue history",
+    history: "Turn by turn",
     none: "No guesses",
-    rematch: "Rematch, new Spymasters",
   },
   id: {
     assassinSub: (loser: string) => `${loser} membuka Assassin.`,
     completeSub: (winner: string, n: number) => `${winner} menemukan semua ${n} agen.`,
     found: (team: string) => `${team} temukan`,
     bestClue: "Petunjuk terbaik",
+    bestTurn: "Giliran terbaik",
     foundWords: (words: string) => `Menemukan ${words}`,
     key: "Kunci lengkap",
-    history: "Riwayat petunjuk",
+    history: "Dari giliran ke giliran",
     none: "Tidak ada tebakan",
-    rematch: "Main lagi, Spymaster baru",
   },
 });
 
@@ -47,17 +48,7 @@ function TeamLine({ state, team }: { state: CbState; team: Team }) {
 }
 
 /** Post game screen. The key is shown in full because the game is over. */
-export function Results({
-  state,
-  onRematch,
-  onLobby,
-  onDashboard,
-}: {
-  state: CbState;
-  onRematch: () => void;
-  onLobby: () => void;
-  onDashboard: () => void;
-}) {
+export function Results({ state, children }: { state: CbState; children: React.ReactNode }) {
   const t = useCopy(COPY);
   const c = useCopy(COMMON);
   const card = useCopy(CARD_COPY);
@@ -68,6 +59,8 @@ export function Results({
   const summary = summarize(state);
   const board = spymasterBoard(state);
   const red = winner === "red";
+  const best = summary.bestClue;
+  const hits = best ? best.guesses.filter((g) => g.identity === best.team).map((g) => g.word).join(", ") : "";
 
   return (
     <div className="relative mx-auto w-full max-w-5xl px-4 pb-[calc(env(safe-area-inset-bottom)+40px)] pt-6 sm:px-8 sm:pt-10">
@@ -94,19 +87,12 @@ export function Results({
         <TeamLine state={state} team="blue" />
       </div>
 
-      {summary.bestClue && (
-        <ResultsSection title={t.bestClue}>
-          <p className={`font-display text-4xl sm:text-5xl ${summary.bestClue.team === "red" ? "text-red-team" : "text-blue-team"}`}>
-            {summary.bestClue.word} {summary.bestClue.count === 0 ? "∞" : summary.bestClue.count}
+      {best && (
+        <ResultsSection title={best.word ? t.bestClue : t.bestTurn}>
+          <p className={`text-balance font-display text-4xl leading-tight [overflow-wrap:anywhere] sm:text-5xl ${best.team === "red" ? "text-red-team" : "text-blue-team"}`}>
+            {best.word ? `${best.word} ${best.count === 0 ? "∞" : best.count}` : hits}
           </p>
-          <p className="mt-2 text-haze">
-            {t.foundWords(
-              summary.bestClue.guesses
-                .filter((g) => g.identity === summary.bestClue?.team)
-                .map((g) => g.word)
-                .join(", "),
-            )}
-          </p>
+          {best.word && <p className="mt-2 text-haze">{t.foundWords(hits)}</p>}
         </ResultsSection>
       )}
 
@@ -138,7 +124,7 @@ export function Results({
             {state.history.map((h, i) => (
               <li key={i} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-lavender/15 py-3">
                 <span className={`font-display text-xl ${h.team === "red" ? "text-red-team" : "text-blue-team"}`}>
-                  {h.word} {h.count === 0 ? "∞" : h.count}
+                  {h.word || c.teamShort[h.team]} {h.count === 0 ? "∞" : h.count}
                 </span>
                 <span className="flex flex-wrap gap-x-3 gap-y-1">
                   {h.guesses.map((g) => (
@@ -155,7 +141,31 @@ export function Results({
         </ResultsSection>
       )}
 
-      <ResultsActions onRematch={onRematch} onLobby={onLobby} onDashboard={onDashboard} rematchLabel={t.rematch} />
+      {children}
     </div>
   );
+}
+
+/** Saves a finished game on this device. Counted once, however often it is called. */
+export function recordCodebreakers(state: CbState): void {
+  if (state.phase.kind !== "over") return;
+  const s = summarize(state);
+  const { winner, reason } = state.phase;
+  const assassin = reason === "assassin";
+  const loser = otherTeam(winner);
+  recordGame({
+    id: state.id,
+    game: "codebreakers",
+    at: state.endedAt ?? Date.now(),
+    durationSec: s.durationSec,
+    winnerLabel: TEAM_LABEL[winner],
+    winnerTeam: winner,
+    winnerKey: winner,
+    outcome: assassin ? { code: "cb.assassin", loser, turn: s.turns } : { code: "cb.complete", winner, agents: s.totals[winner], turns: s.turns },
+    players: state.players.map((p) => p.name),
+    winners: state.players.filter((p) => p.team === winner).map((p) => p.name),
+    summary: assassin ? `${TEAM_LABEL[loser]} found the Assassin on turn ${s.turns}.` : `${TEAM_LABEL[winner]} found all ${s.totals[winner]} agents in ${s.turns} turns.`,
+    assassin,
+    cardsRevealed: state.revealed.filter(Boolean).length,
+  });
 }

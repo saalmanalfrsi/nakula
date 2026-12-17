@@ -11,7 +11,7 @@ import { playSound } from "@/lib/sound";
 import { useCalmMotion } from "@/lib/useCalmMotion";
 
 const COPY = defineCopy({
-  en: { nav: "Lanterns on the lake", champions: "Champions", about: "About" },
+  en: { nav: "Lanterns on the lake", champions: "Winners", about: "About" },
   id: { nav: "Lentera di danau", champions: "Juara", about: "Tentang" },
 });
 

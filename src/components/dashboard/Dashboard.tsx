@@ -4,49 +4,37 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { GameArt } from "@/components/art/GameArt";
 import { useGate } from "@/components/transitions/Gate";
-import { getGame, type GameId } from "@/lib/games/registry";
+import { GAMES, getGame, type GameId } from "@/lib/games/registry";
+import { savedMatch, type SavedMatch } from "@/lib/games/sessions";
 import { useGames } from "@/lib/games/useGames";
 import { defineCopy, useCopy, useLang } from "@/lib/i18n";
 import { haptic } from "@/lib/settings";
 import { playSound } from "@/lib/sound";
 import { describeRecord, useHistory } from "@/lib/stats";
-import { readJSON } from "@/lib/storage";
 import { COMMON, TIME } from "@/lib/strings";
 import { timeAgo, useNow } from "@/lib/useNow";
-import { SettingsPanel } from "./SettingsPanel";
 
 const COPY = defineCopy({
   en: {
     title: "Pick a game",
     people: (range: string) => `${range} people`,
     recent: "Last games",
-    settings: "Settings",
   },
   id: {
     title: "Pilih game",
     people: (range: string) => `${range} orang`,
     recent: "Terakhir dimainkan",
-    settings: "Pengaturan",
   },
 });
 
-const SESSION_KEYS: Record<GameId, string> = {
-  codebreakers: "cb:session",
-  cipher: "cipher:session",
-  impostor: "imp:session",
-  resonance: "res:session",
-};
+type Matches = Partial<Record<GameId, SavedMatch>>;
 
-type Step = { kind: "turn" | "round"; n: number } | null;
-
-/** Finds games that were left in progress on this device. Only public fields are read. */
-function findActive(): Partial<Record<GameId, { step: Step }>> {
-  const found: Partial<Record<GameId, { step: Step }>> = {};
-  (Object.keys(SESSION_KEYS) as GameId[]).forEach((game) => {
-    const s = readJSON<{ phase?: { kind?: string }; turn?: number; round?: number } | null>(SESSION_KEYS[game], null);
-    if (!s || !s.phase || s.phase.kind === "over") return;
-    found[game] = { step: typeof s.turn === "number" ? { kind: "turn", n: s.turn } : typeof s.round === "number" ? { kind: "round", n: s.round } : null };
-  });
+function findMatches(): Matches {
+  const found: Matches = {};
+  for (const { id } of GAMES) {
+    const match = savedMatch(id);
+    if (match) found[id] = match;
+  }
   return found;
 }
 
@@ -56,10 +44,10 @@ function Doors() {
   const c = useCopy(COMMON);
   const games = useGames();
   const gateTo = useGate();
-  const [active, setActive] = useState<ReturnType<typeof findActive>>({});
+  const [active, setActive] = useState<Matches>({});
 
   useEffect(() => {
-    const look = () => setActive(findActive());
+    const look = () => setActive(findMatches());
     const id = setTimeout(look, 0);
     window.addEventListener("focus", look);
     return () => {
@@ -106,6 +94,7 @@ function Doors() {
   );
 }
 
+/** The last games, written in a ledger on the mat. */
 function Recent() {
   const t = useCopy(COPY);
   const time = useCopy(TIME);
@@ -114,47 +103,36 @@ function Recent() {
   const now = useNow();
   if (!history.length) return null;
   return (
-    <section aria-labelledby="recent-title" className="ledger-page">
-      <h2 id="recent-title" className="font-display text-3xl">
-        {t.recent}
-      </h2>
-      <ul className="mt-5">
-        {history.slice(0, 6).map((r) => (
-          <li key={r.id} className="grid grid-cols-[1fr_auto] items-baseline gap-x-4 py-3.5">
-            <span className="font-bold text-ivory">{getGame(r.game, lang).title}</span>
-            <span className="text-sm text-haze">{timeAgo(r.at, now, time)}</span>
-            <span
-              className={`text-sm font-bold ${r.winnerTeam === "red" ? "text-red-team" : r.winnerTeam === "blue" ? "text-blue-team" : "text-gold"}`}
-            >
-              {describeRecord(r, lang).winner}
-            </span>
-          </li>
-        ))}
-      </ul>
+    <section aria-labelledby="recent-title" className="mat">
+      <div className="ledger">
+        <h2 id="recent-title" className="font-display text-3xl">
+          {t.recent}
+        </h2>
+        <ul className="mt-5">
+          {history.slice(0, 6).map((r) => (
+            <li key={r.id} className="grid grid-cols-[1fr_auto] items-baseline gap-x-4 py-3.5">
+              <span className="font-bold text-ivory">{getGame(r.game, lang).title}</span>
+              <span className="text-sm text-haze">{timeAgo(r.at, now, time)}</span>
+              <span
+                className={`text-sm font-bold ${r.winnerTeam === "red" ? "text-red-team" : r.winnerTeam === "blue" ? "text-blue-team" : "text-gold"}`}
+              >
+                {describeRecord(r, lang).winner}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   );
 }
 
 export function Dashboard() {
   const t = useCopy(COPY);
-  const played = useHistory().length > 0;
   return (
     <>
       <h1 className="sr-only">{t.title}</h1>
       <Doors />
-      <div className="mat">
-        <div className="ledger" data-spread={played}>
-          <Recent />
-          <section aria-labelledby="settings-title" className="ledger-page">
-            <h2 id="settings-title" className="font-display text-3xl">
-              {t.settings}
-            </h2>
-            <div className="mt-6">
-              <SettingsPanel />
-            </div>
-          </section>
-        </div>
-      </div>
+      <Recent />
     </>
   );
 }

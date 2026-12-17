@@ -49,6 +49,7 @@ export interface GuessRecord {
 
 export interface ClueRecord {
   team: Team;
+  /** Empty when the clue was said out loud. */
   word: string;
   /** 0 means unlimited guesses. */
   count: number;
@@ -79,6 +80,7 @@ export interface CbState {
   currentTeam: Team;
   turn: number;
   phase: CbPhase;
+  /** The word is empty when the clue was said out loud. */
   clue: { word: string; count: number } | null;
   guessesMade: number;
   /** Seconds left for the clue or for guessing, whichever is on. */
@@ -210,13 +212,29 @@ export type CbAction =
   | { type: "closeKey" }
   | { type: "addClueTime" }
   | { type: "giveClue"; word: string; count: number }
+  /** The Spymaster says the word out loud and only sets the number. */
+  | { type: "sayClue"; count: number }
   | { type: "guess"; index: number; now: number }
   | { type: "endTurn" }
   | { type: "tick"; now: number }
+  /** Ends the running clock at once, for games that count down to a deadline. */
+  | { type: "timeUp" }
   | { type: "nextTurn" };
 
 function finish(state: CbState, winner: Team, reason: GameOverReason, lastIndex: number | null, now: number): CbState {
   return { ...state, phase: { kind: "over", winner, reason, lastIndex }, endedAt: now, timeLeft: null };
+}
+
+function startGuessing(state: CbState, word: string, rawCount: number): CbState {
+  const count = Math.max(0, Math.min(9, Math.floor(rawCount)));
+  return {
+    ...state,
+    phase: { kind: "guessing" },
+    clue: { word, count },
+    guessesMade: 0,
+    timeLeft: state.settings.timer > 0 ? state.settings.timer : null,
+    history: [...state.history, { team: state.currentTeam, word, count, turn: state.turn, guesses: [] }],
+  };
 }
 
 export function reducer(state: CbState, action: CbAction): CbState {
@@ -237,17 +255,10 @@ export function reducer(state: CbState, action: CbAction): CbState {
     case "giveClue": {
       if (state.phase.kind !== "spymaster") return state;
       if (validateClue(state, action.word)) return state;
-      const count = Math.max(0, Math.min(9, Math.floor(action.count)));
-      const word = action.word.trim().toUpperCase();
-      return {
-        ...state,
-        phase: { kind: "guessing" },
-        clue: { word, count },
-        guessesMade: 0,
-        timeLeft: state.settings.timer > 0 ? state.settings.timer : null,
-        history: [...state.history, { team: state.currentTeam, word, count, turn: state.turn, guesses: [] }],
-      };
+      return startGuessing(state, action.word.trim().toUpperCase(), action.count);
     }
+    case "sayClue":
+      return state.phase.kind === "spymaster" ? startGuessing(state, "", action.count) : state;
     case "guess": {
       if (state.phase.kind !== "guessing") return state;
       const { index } = action;
@@ -283,6 +294,11 @@ export function reducer(state: CbState, action: CbAction): CbState {
     case "endTurn": {
       if (state.phase.kind !== "guessing" || state.guessesMade < 1) return state;
       return { ...state, phase: { kind: "turnEnd", reason: "passed", lastIndex: null }, timeLeft: null };
+    }
+    case "timeUp": {
+      const { kind } = state.phase;
+      if (kind !== "guessing" && kind !== "spymaster") return state;
+      return { ...state, timeLeft: 0, phase: { kind: "turnEnd", reason: kind === "spymaster" ? "clueTimeout" : "timeout", lastIndex: null } };
     }
     case "tick": {
       const { kind } = state.phase;

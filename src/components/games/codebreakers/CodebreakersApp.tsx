@@ -1,11 +1,13 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 import { DealOverlay } from "@/components/game/DealOverlay";
 import { GameShell } from "@/components/game/GameShell";
 import { useLater } from "@/components/game/useLater";
 import { PassScreen } from "@/components/game/PassScreen";
+import { ScreenSwap } from "@/components/game/ScreenSwap";
+import { ResultsActions } from "@/components/game/ResultsParts";
 import { defaultRoster } from "@/components/game/RosterEditor";
 import { useGameSession, usePersistentState } from "@/components/game/useGameSession";
 import { useGate } from "@/components/transitions/Gate";
@@ -15,11 +17,10 @@ import { defineCopy, getLang, useCopy } from "@/lib/i18n";
 import { cryptoRng } from "@/lib/random";
 import { haptic } from "@/lib/settings";
 import { playSound } from "@/lib/sound";
-import { recordGame } from "@/lib/stats";
 import { COMMON } from "@/lib/strings";
 import { pickFresh } from "@/lib/games/fresh";
 import { WORD_DECKS_BY_LANG } from "@/lib/games/words";
-import { ensureLeaders, finalizeNames, otherTeam, TEAM_LABEL, TEAMS, type NameFallback, type RosterPlayer } from "@/lib/games/teams";
+import { ensureLeaders, finalizeNames, otherTeam, TEAMS, type NameFallback, type RosterPlayer } from "@/lib/games/teams";
 import {
   createGame,
   DEFAULT_CB_SETTINGS,
@@ -29,7 +30,6 @@ import {
   remaining,
   sanitizeRestored,
   spymasterOf,
-  summarize,
   totalFor,
   type CbAction,
   type CbPlayer,
@@ -37,23 +37,26 @@ import {
   type CbState,
 } from "@/lib/games/codebreakers/engine";
 import type { Flash } from "./CodeCard";
-import { GuessView, type PublicView } from "./GuessView";
+import type { PublicView } from "./BoardStage";
+import { GuessView } from "./GuessView";
 import { Lobby, type CbLobbyState } from "./Lobby";
-import { Results } from "./Results";
+import { recordCodebreakers, Results } from "./Results";
 import { SpymasterView } from "./SpymasterView";
 
 const COPY = defineCopy({
   en: {
     dealing: "Shuffling the deck",
     note: (turn: number, team: string) => `Turn ${turn}, ${team} Spymaster`,
-    hold: "Hold to open the key",
+    open: "Open the key",
     nextSpy: "the next Spymaster",
+    rematch: "Rematch, new Spymasters",
   },
   id: {
     dealing: "Mengocok kartu",
     note: (turn: number, team: string) => `Giliran ${turn}, Spymaster ${team}`,
-    hold: "Tahan untuk membuka kunci",
+    open: "Buka kuncinya",
     nextSpy: "Spymaster berikutnya",
+    rematch: "Main lagi, Spymaster baru",
   },
 });
 
@@ -128,30 +131,7 @@ export function CodebreakersApp() {
 
   // Record each finished game once. The id guard inside recordGame prevents double counting.
   useEffect(() => {
-    if (!state || state.phase.kind !== "over") return;
-    const s = summarize(state);
-    const winner = state.phase.winner;
-    const assassin = state.phase.reason === "assassin";
-    recordGame({
-      id: state.id,
-      game: "codebreakers",
-      at: state.endedAt ?? Date.now(),
-      durationSec: s.durationSec,
-      winnerLabel: TEAM_LABEL[winner],
-      winnerTeam: winner,
-      winnerKey: winner,
-      outcome: assassin
-        ? { code: "cb.assassin", loser: otherTeam(winner), turn: s.turns }
-        : { code: "cb.complete", winner, agents: s.totals[winner], turns: s.turns },
-      players: state.players.map((p) => p.name),
-      winners: state.players.filter((p) => p.team === winner).map((p) => p.name),
-      summary:
-        state.phase.reason === "assassin"
-          ? `${TEAM_LABEL[otherTeam(winner)]} found the Assassin on turn ${s.turns}.`
-          : `${TEAM_LABEL[winner]} found all ${s.totals[winner]} agents in ${s.turns} turns.`,
-      assassin,
-      cardsRevealed: state.revealed.filter(Boolean).length,
-    });
+    if (state) recordCodebreakers(state);
   }, [state]);
 
   // If the phone is locked or the tab is hidden while the key is open, close it.
@@ -205,7 +185,6 @@ export function CodebreakersApp() {
 
   let view: PublicView | null = null;
   if (state && (phase === "guessing" || phase === "turnEnd" || (phase === "over" && finale === state.id))) {
-    const next = spymasterOf(state, otherTeam(state.currentTeam));
     view = {
       cards: publicBoard(state),
       size: state.settings.boardSize,
@@ -219,9 +198,7 @@ export function CodebreakersApp() {
       remaining: { red: remaining(state, "red"), blue: remaining(state, "blue") },
       totals: { red: totalFor(state, "red"), blue: totalFor(state, "blue") },
       turnEnd: state.phase.kind === "turnEnd" ? { reason: state.phase.reason, lastIndex: state.phase.lastIndex } : null,
-      nextSpymaster: next?.name ?? t.nextSpy,
       flash,
-      locked: phase === "over",
     };
   }
 
@@ -248,7 +225,7 @@ export function CodebreakersApp() {
         name={spy?.name ?? "Spymaster"}
         team={team}
         note={t.note(state.turn, c.teamShort[team])}
-        holdLabel={t.hold}
+        openLabel={t.open}
         onReveal={() => dispatch({ type: "openKey" })}
         footer={
           <div className="flex items-center justify-center gap-8 font-bold">
@@ -269,17 +246,23 @@ export function CodebreakersApp() {
     screen = (
       <SpymasterView
         state={state}
-        onClue={(word, count) => dispatch({ type: "giveClue", word, count })}
-        onHide={() => dispatch({ type: "closeKey" })}
+        timeLeft={state.timeLeft}
+        spoken
+        onClue={(_, count) => dispatch({ type: "sayClue", count })}
         onTick={onTick}
         onMoreTime={() => dispatch({ type: "addClueTime" })}
-      />
+      >
+        <TourStage game="codebreakers" stage="spymaster" />
+      </SpymasterView>
     );
   } else if (view) {
+    const next = spymasterOf(state, otherTeam(state.currentTeam));
     screenKey = `board-${state.id}`;
     screen = (
       <GuessView
         view={view}
+        locked={phase === "over"}
+        nextSpymaster={next?.name ?? t.nextSpy}
         onGuess={onGuess}
         onEndTurn={() => dispatch({ type: "endTurn" })}
         onNextTurn={() => dispatch({ type: "nextTurn" })}
@@ -289,32 +272,23 @@ export function CodebreakersApp() {
   } else {
     screenKey = `results-${state.id}`;
     screen = (
-      <Results
-        state={state}
-        onRematch={rematch}
-        onLobby={quit}
-        onDashboard={() => {
-          quit();
-          gate("/play");
-        }}
-      />
+      <Results state={state}>
+        <ResultsActions
+          rematchLabel={t.rematch}
+          onRematch={rematch}
+          onLobby={quit}
+          onDashboard={() => {
+            quit();
+            gate("/play");
+          }}
+        />
+      </Results>
     );
   }
 
   return (
     <GameShell game="codebreakers" tint={tint} inProgress={!!state && phase !== "over"} onQuit={quit}>
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={screenKey}
-          className="flex flex-1 flex-col"
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -14 }}
-          transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-        >
-          {screen}
-        </motion.div>
-      </AnimatePresence>
+      <ScreenSwap name={screenKey}>{screen}</ScreenSwap>
       <AnimatePresence>{dealing && <DealOverlay label={t.dealing} />}</AnimatePresence>
     </GameShell>
   );

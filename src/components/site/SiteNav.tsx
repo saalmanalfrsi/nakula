@@ -5,9 +5,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { LangToggle } from "@/components/ui/LangToggle";
-import { SoundToggle } from "@/components/ui/SoundToggle";
 import { defineCopy, useCopy } from "@/lib/i18n";
 import { playSound } from "@/lib/sound";
+import { SettingsTray } from "./SettingsTray";
 
 const COPY = defineCopy({
   en: { home: "Home", play: "Play", ranks: "Winners", about: "About", main: "Main", homeLabel: "NAKULA home" },
@@ -43,7 +43,7 @@ export function SiteNav() {
   return (
     <>
       <header className="pointer-events-none fixed inset-x-0 top-0 z-50 px-3 pt-[max(env(safe-area-inset-top),0.75rem)] sm:px-5 sm:pt-[max(env(safe-area-inset-top),1rem)]">
-        <div className="float-bar pointer-events-auto mx-auto flex h-14 max-w-3xl items-center justify-between gap-3 pl-5 pr-2 md:pl-7">
+        <div className="float-bar pointer-events-auto relative mx-auto flex h-14 max-w-3xl items-center justify-between gap-3 pl-5 pr-2 md:pl-7">
           <Link href="/" aria-label={t.homeLabel} className="text-washi transition-opacity hover:opacity-80" onClick={() => playSound("tap")}>
             <Wordmark className="h-[15px] w-auto md:h-[17px]" />
           </Link>
@@ -58,7 +58,7 @@ export function SiteNav() {
           </nav>
           <div className="flex items-center gap-1">
             <LangToggle />
-            <SoundToggle className="!h-10 !min-h-10 !w-10" />
+            <SettingsTray key={pathname} />
           </div>
         </div>
       </header>

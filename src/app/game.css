@@ -334,6 +334,15 @@
   line-height: 1.05;
   font-size: min(1.6rem, calc(172cqw / var(--len)));
 }
+.code-word {
+  display: block;
+  font-family: var(--font-condensed);
+  font-weight: 700;
+  text-transform: uppercase;
+  line-height: 1.05;
+  color: var(--color-washi);
+  font-size: min(2.6rem, calc(172cqw / var(--len)));
+}
 .sigil--large {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr;
@@ -638,6 +647,146 @@
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
     align-items: start;
     gap: 3rem;
+  }
+}
+
+/* ───────────── Rooms: the code on its rack, names over cards ───────────── */
+
+.lobby-form--single {
+  max-width: 30rem;
+}
+/* On a phone the code and the players come first, so the painting steps back. */
+@media (max-width: 1023px) and (min-height: 501px) {
+  .lobby--room .lobby-door {
+    padding-top: max(19svh, 150px);
+  }
+  .lobby--room .lobby-art {
+    height: max(38svh, 300px);
+    mask-image: linear-gradient(#000 48%, transparent 80%);
+  }
+  .lobby--room .lobby-title {
+    background: none;
+  }
+  .lobby--room .lobby-form {
+    gap: 2rem;
+    padding-top: 1rem;
+  }
+}
+.lobby .lobby-name--long {
+  font-size: min(3rem, 8.4cqw);
+  white-space: nowrap;
+}
+/* Boards and dials leave room for the chat at the foot of the screen. */
+.room-screen {
+  --foot: 38px;
+}
+@media (min-width: 768px) and (min-height: 501px) {
+  .room-screen {
+    --foot: 60px;
+  }
+}
+@media (min-width: 1280px) {
+  .lobby-form--single,
+  .lobby-form--room[data-host="false"] {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 34rem;
+  }
+  /* Players on the left; the code and the rules on the right. */
+  .lobby-form--room[data-host="true"] > :nth-child(2) {
+    grid-area: 1 / 1 / span 2;
+  }
+  .lobby-form--room[data-host="true"] {
+    grid-template-rows: auto 1fr;
+  }
+}
+.rack {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(0.5rem, 2.5vw, 0.9rem);
+  padding: 0 0.6rem;
+  /* The plaques drop from behind the beam. */
+  clip-path: inset(0 -1rem -1.5rem);
+}
+.rack::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: 12px;
+  border-radius: 3px;
+  background: linear-gradient(#8d5834, #43251a);
+}
+.rack-slot {
+  position: relative;
+  display: block;
+  padding-top: 40px;
+}
+.rack-cords {
+  position: absolute;
+  inset: -80px 36% auto;
+  height: 130px;
+  border-inline: 3px solid #d8475a;
+}
+.rack-plaque {
+  position: relative;
+  inset: auto;
+  aspect-ratio: 1 / 1.02;
+  container-type: inline-size;
+  font-family: var(--font-display);
+  line-height: 1;
+}
+.rack-plaque > span {
+  font-size: 60cqw;
+}
+.rack-slot[data-active] .rack-plaque {
+  background: linear-gradient(168deg, #fff3d9, #f6cf90);
+}
+.rack-slot[data-active] .rack-plaque::after {
+  content: "";
+  position: absolute;
+  bottom: 16%;
+  left: 32%;
+  right: 32%;
+  height: 4px;
+  background: var(--color-shu);
+  animation: blink 1.1s steps(2, jump-none) infinite;
+}
+@keyframes blink {
+  to {
+    opacity: 0;
+  }
+}
+/* Who is pointing at a card: a strip of cloth that hangs from its foot, below the word. */
+.plaque-names {
+  position: absolute;
+  inset: auto 0 -0.5rem;
+  z-index: 2;
+  overflow: hidden;
+  padding: 0.1rem 0.25rem 0.15rem;
+  color: #fff;
+  font-size: clamp(0.62rem, 2.4vw, 0.8rem);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+/* Three dots that come and go while someone is thinking. */
+.dots::after {
+  content: "...";
+  display: inline-block;
+  width: 1.2em;
+  overflow: hidden;
+  text-align: left;
+  vertical-align: bottom;
+  white-space: nowrap;
+  animation: dots 1.5s steps(4, jump-none) infinite;
+}
+@keyframes dots {
+  from {
+    width: 0;
   }
 }
 

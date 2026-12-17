@@ -301,3 +301,24 @@ describe("full simulated games", () => {
     }
   });
 });
+
+describe("clues said out loud", () => {
+  it("only needs the number of cards and allows one guess more", () => {
+    const s = reducer(reducer(start(5), { type: "openKey" }), { type: "sayClue", count: 2 });
+    expect(s.phase.kind).toBe("guessing");
+    expect(s.clue).toEqual({ word: "", count: 2 });
+    expect(guessesLeft(s)).toBe(3);
+    expect(s.history[s.history.length - 1]).toMatchObject({ team: s.currentTeam, word: "", count: 2 });
+  });
+
+  it("does nothing while the key is still covered", () => {
+    const s = start(5);
+    expect(reducer(s, { type: "sayClue", count: 2 })).toBe(s);
+  });
+
+  it("ends a turn at once when a deadline has passed", () => {
+    const thinking = reducer(start(6), { type: "openKey" });
+    expect(reducer(thinking, { type: "timeUp" }).phase).toMatchObject({ kind: "turnEnd", reason: "clueTimeout" });
+    expect(reducer(toGuessing(start(6)), { type: "timeUp" }).phase).toMatchObject({ kind: "turnEnd", reason: "timeout" });
+  });
+});

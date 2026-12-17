@@ -35,10 +35,12 @@ export interface CipherRecord {
   round: number;
   team: Team;
   encoderId: string;
+  /** Three clues, empty strings when they were said out loud. */
   clues: string[];
   code: number[];
   intercept: number[] | null;
-  decode: number[];
+  /** Null when the team never answered. */
+  decode: number[] | null;
   intercepted: boolean;
   decoded: boolean;
 }
@@ -174,9 +176,18 @@ export type CipherAction =
   | { type: "openEncode"; rng: Rng }
   | { type: "closeEncode" }
   | { type: "submitClues"; clues: string[] }
-  | { type: "intercept"; guess: number[] }
-  | { type: "decode"; guess: number[] }
+  /** The Encoder says the three clues out loud. */
+  | { type: "sayClues" }
+  /** Hands the code to the next teammate, with a new code. */
+  | { type: "nextEncoder"; rng: Rng }
+  /** A null guess means the team passes. */
+  | { type: "intercept"; guess: number[] | null }
+  | { type: "decode"; guess: number[] | null }
   | { type: "continue"; now: number };
+
+function withClues(state: CipherState, clues: string[]): CipherState {
+  return { ...state, clues, interceptGuess: null, phase: canIntercept(state) ? { kind: "intercept" } : { kind: "decode" } };
+}
 
 export function cipherReducer(state: CipherState, action: CipherAction): CipherState {
   switch (action.type) {
@@ -199,22 +210,25 @@ export function cipherReducer(state: CipherState, action: CipherAction): CipherS
       if (state.phase.kind !== "encode") return state;
       const clues = action.clues.map(normalizeClue);
       if (clues.length !== 3 || clues.some((c) => !c)) return state;
-      return {
-        ...state,
-        clues,
-        interceptGuess: null,
-        phase: canIntercept(state) ? { kind: "intercept" } : { kind: "decode" },
-      };
+      return withClues(state, clues);
+    }
+    case "sayClues":
+      return state.phase.kind === "encode" ? withClues(state, ["", "", ""]) : state;
+    case "nextEncoder": {
+      if (state.phase.kind !== "encode") return state;
+      const team = state.currentTeam;
+      const teams = { ...state.teams, [team]: { ...state.teams[team], encoderCursor: state.teams[team].encoderCursor + 1 } } as Record<Team, CipherTeam>;
+      return { ...state, teams, code: newCode(action.rng) };
     }
     case "intercept": {
-      if (state.phase.kind !== "intercept" || !isValidCode(action.guess)) return state;
-      return { ...state, interceptGuess: action.guess.slice(), phase: { kind: "decode" } };
+      if (state.phase.kind !== "intercept" || (action.guess && !isValidCode(action.guess))) return state;
+      return { ...state, interceptGuess: action.guess?.slice() ?? null, phase: { kind: "decode" } };
     }
     case "decode": {
-      if (state.phase.kind !== "decode" || !isValidCode(action.guess) || !state.code || !state.clues) return state;
+      if (state.phase.kind !== "decode" || (action.guess && !isValidCode(action.guess)) || !state.code || !state.clues) return state;
       const team = state.currentTeam;
       const rival = otherTeam(team);
-      const decoded = sameCode(action.guess, state.code);
+      const decoded = !!action.guess && sameCode(action.guess, state.code);
       const intercepted = !!state.interceptGuess && sameCode(state.interceptGuess, state.code);
       const record: CipherRecord = {
         round: state.round,
@@ -223,7 +237,7 @@ export function cipherReducer(state: CipherState, action: CipherAction): CipherS
         clues: state.clues,
         code: state.code,
         intercept: state.interceptGuess,
-        decode: action.guess.slice(),
+        decode: action.guess?.slice() ?? null,
         intercepted,
         decoded,
       };
@@ -274,9 +288,14 @@ export function slotNotes(state: Pick<CipherState, "records">, team: Team): stri
   const slots: string[][] = [[], [], [], []];
   for (const r of state.records) {
     if (r.team !== team) continue;
-    r.code.forEach((digit, i) => slots[digit - 1].push(r.clues[i]));
+    r.code.forEach((digit, i) => r.clues[i] && slots[digit - 1].push(r.clues[i]));
   }
   return slots;
+}
+
+/** Codes a team has used so far, oldest first. All a table has to go on when clues are spoken. */
+export function pastCodes(state: Pick<CipherState, "records">, team: Team): { round: number; code: number[] }[] {
+  return state.records.filter((r) => r.team === team).map(({ round, code }) => ({ round, code }));
 }
 
 /** Team record without the secret words. */

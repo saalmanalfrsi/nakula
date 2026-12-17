@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "NAKULA",
     short_name: "NAKULA",
-    description: "A fantasy party game platform. One phone, a room full of friends.",
+    description: "Four fantasy party games for a room full of friends.",
     start_url: "/play",
     display: "standalone",
     orientation: "portrait",

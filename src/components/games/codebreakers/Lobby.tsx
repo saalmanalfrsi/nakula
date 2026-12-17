@@ -57,9 +57,7 @@ export function Lobby({
   const t = useCopy(COPY);
   const c = useCopy(COMMON);
   const { players, settings } = lobby;
-  const set = (patch: Partial<CbSettings>) => onChange({ ...lobby, settings: { ...settings, ...patch } });
   const problem = validateTeams(players);
-  const times = [0, 60, 90, 120, 180].map((value) => ({ value, label: value === 0 ? t.off : `${Math.floor(value / 60)}:${String(value % 60).padStart(2, "0")}` }));
 
   return (
     <LobbyFrame
@@ -78,48 +76,57 @@ export function Lobby({
           memberLabel={t.guesser}
         />
       }
-      settings={
-        <>
-          <Field label={t.deck}>
-            <Segmented<WordDifficulty>
-              label={t.deck}
-              value={settings.difficulty}
-              onChange={(v) => set({ difficulty: v })}
-              options={(["easy", "normal", "hard"] as const).map((d) => ({ value: d, label: t.difficulty[d] }))}
-            />
-          </Field>
-          <Field label={t.board}>
-            <Segmented
-              label={t.board}
-              value={settings.boardSize}
-              onChange={(v) => set({ boardSize: v })}
-              options={[
-                { value: 25 as const, label: t.cards(25) },
-                { value: 20 as const, label: t.cards(20) },
-              ]}
-            />
-          </Field>
-          <Field label={t.clueTimer}>
-            <Segmented label={t.clueTimer} size="sm" value={settings.clueTimer} onChange={(v) => set({ clueTimer: v })} options={times} />
-          </Field>
-          <Field label={t.timer}>
-            <Segmented label={t.timer} size="sm" value={settings.timer} onChange={(v) => set({ timer: v })} options={times} />
-          </Field>
-          <Field label={t.first}>
-            <Segmented
-              label={t.first}
-              size="sm"
-              value={settings.startingTeam}
-              onChange={(v) => set({ startingTeam: v })}
-              options={[
-                { value: "random" as const, label: t.random },
-                { value: "red" as const, label: c.teamShort.red },
-                { value: "blue" as const, label: c.teamShort.blue },
-              ]}
-            />
-          </Field>
-        </>
-      }
+      settings={<CbSettingsFields settings={settings} onChange={(next) => onChange({ ...lobby, settings: next })} />}
     />
+  );
+}
+
+/** The rules a table can change, shared by both ways of playing. */
+export function CbSettingsFields({ settings, onChange }: { settings: CbSettings; onChange: (next: CbSettings) => void }) {
+  const t = useCopy(COPY);
+  const c = useCopy(COMMON);
+  const set = (patch: Partial<CbSettings>) => onChange({ ...settings, ...patch });
+  const times = [0, 60, 90, 120, 180].map((value) => ({ value, label: value === 0 ? t.off : `${Math.floor(value / 60)}:${String(value % 60).padStart(2, "0")}` }));
+  return (
+    <>
+      <Field label={t.deck}>
+        <Segmented<WordDifficulty>
+          label={t.deck}
+          value={settings.difficulty}
+          onChange={(v) => set({ difficulty: v })}
+          options={(["easy", "normal", "hard"] as const).map((d) => ({ value: d, label: t.difficulty[d] }))}
+        />
+      </Field>
+      <Field label={t.board}>
+        <Segmented
+          label={t.board}
+          value={settings.boardSize}
+          onChange={(v) => set({ boardSize: v })}
+          options={[
+            { value: 25 as const, label: t.cards(25) },
+            { value: 20 as const, label: t.cards(20) },
+          ]}
+        />
+      </Field>
+      <Field label={t.clueTimer}>
+        <Segmented label={t.clueTimer} size="sm" value={settings.clueTimer} onChange={(v) => set({ clueTimer: v })} options={times} />
+      </Field>
+      <Field label={t.timer}>
+        <Segmented label={t.timer} size="sm" value={settings.timer} onChange={(v) => set({ timer: v })} options={times} />
+      </Field>
+      <Field label={t.first}>
+        <Segmented
+          label={t.first}
+          size="sm"
+          value={settings.startingTeam}
+          onChange={(v) => set({ startingTeam: v })}
+          options={[
+            { value: "random" as const, label: t.random },
+            { value: "red" as const, label: c.teamShort.red },
+            { value: "blue" as const, label: c.teamShort.blue },
+          ]}
+        />
+      </Field>
+    </>
   );
 }

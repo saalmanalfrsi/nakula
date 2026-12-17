@@ -2,24 +2,22 @@
 
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
 import { useTourFromQuery } from "@/components/tour/Tour";
 import { PlateButton } from "@/components/ui/PlateButton";
-import { LangToggle } from "@/components/ui/LangToggle";
 import { Modal } from "@/components/ui/Modal";
-import { SoundToggle } from "@/components/ui/SoundToggle";
-import { STRIPS } from "@/components/valley/tiles";
 import type { GameId } from "@/lib/games/registry";
 import { useGame } from "@/lib/games/useGames";
 import { defineCopy, useCopy } from "@/lib/i18n";
 import { playSound } from "@/lib/sound";
+import { COMMON } from "@/lib/strings";
 import { startTour } from "@/lib/tour";
+import { BAR_ICON, GameFrame, RulesList, type Tint } from "./GameFrame";
 
 const COPY = defineCopy({
   en: {
     leave: "Leave game",
     back: "Back to the games",
-    rules: "How to play",
     startTutorial: "Start the tutorial",
     leaveTitle: "Leave this game?",
     leaveBody: "Progress is saved on this device.",
@@ -30,7 +28,6 @@ const COPY = defineCopy({
   id: {
     leave: "Keluar dari game",
     back: "Kembali ke daftar game",
-    rules: "Cara main",
     startTutorial: "Mulai tutorial",
     leaveTitle: "Keluar dari game?",
     leaveBody: "Progres tersimpan di perangkat ini.",
@@ -40,9 +37,10 @@ const COPY = defineCopy({
   },
 });
 
-const ICON = "plate plate--ghost plate--icon !h-10 !min-h-10 !w-10";
+/** Steps back to the choice between one phone and own phones, when there is one. */
+export const ModeBackContext = createContext<(() => void) | null>(null);
 
-/** Shared frame for every game screen: themed backdrop and a floating top bar. */
+/** Frame for every screen of a game on one shared phone. */
 export function GameShell({
   game,
   children,
@@ -54,79 +52,63 @@ export function GameShell({
   children: React.ReactNode;
   inProgress?: boolean;
   onQuit?: () => void;
-  tint?: "neutral" | "red" | "blue";
+  tint?: Tint;
 }) {
   const meta = useGame(game);
   const t = useCopy(COPY);
+  const c = useCopy(COMMON);
+  const toModes = useContext(ModeBackContext);
   const [rules, setRules] = useState(false);
   const [leaving, setLeaving] = useState(false);
   useTourFromQuery(game);
 
-  const sky = tint === "red" ? "#5a1533" : tint === "blue" ? "#14356e" : "#352061";
-
-  const tutorial = () => {
-    playSound("select");
-    setRules(false);
-    startTour(game);
-  };
+  const arrow = <ArrowLeft className="h-4 w-4" />;
+  const step = (onClick: () => void, label: string) => (
+    <button
+      type="button"
+      onClick={() => {
+        playSound("tap");
+        onClick();
+      }}
+      className={BAR_ICON}
+      aria-label={label}
+    >
+      {arrow}
+    </button>
+  );
 
   return (
-    <div className="relative flex min-h-[100svh] flex-col overflow-x-clip bg-midnight">
-      {/* The same valley, seen from the table: its sky takes the color of the team on turn. */}
-      <div aria-hidden className="pointer-events-none fixed inset-0 transition-[background-color] duration-1000" style={{ backgroundColor: sky }}>
-        <div className="absolute inset-0 bg-[linear-gradient(rgba(16,11,32,.35),#100b20_72%)]" />
-        <div className="absolute inset-x-0 bottom-0 h-[34svh] bg-repeat-x opacity-70" style={{ backgroundImage: STRIPS.pines, backgroundSize: "auto 100%" }} />
-      </div>
+    <GameFrame
+      title={meta.title}
+      tint={tint}
+      onRules={() => setRules(true)}
+      back={
+        inProgress && onQuit ? (
+          step(() => setLeaving(true), t.leave)
+        ) : toModes ? (
+          step(toModes, c.back)
+        ) : (
+          <Link href="/play" onClick={() => playSound("tap")} className={BAR_ICON} aria-label={t.back}>
+            {arrow}
+          </Link>
+        )
+      }
+    >
+      {children}
 
-      <header className="pointer-events-none sticky top-0 z-30 px-2 short:static pt-[max(env(safe-area-inset-top),0.5rem)] sm:px-4 sm:pt-[max(env(safe-area-inset-top),0.75rem)]">
-        <div className="float-bar pointer-events-auto mx-auto flex h-14 max-w-5xl items-center justify-between gap-1.5 px-2 sm:h-16 short:h-14 sm:gap-3 sm:px-3">
-          {inProgress && onQuit ? (
-            <button
-              type="button"
-              onClick={() => {
-                playSound("tap");
-                setLeaving(true);
-              }}
-              className={ICON}
-              aria-label={t.leave}
-            >
-              <ArrowLeft className="h-4 w-4" />
-            </button>
-          ) : (
-            <Link href="/play" onClick={() => playSound("tap")} className={ICON} aria-label={t.back}>
-              <ArrowLeft className="h-4 w-4" />
-            </Link>
-          )}
-          <div className="min-w-0 flex-1 text-center">
-            <h1 className="truncate font-display text-base text-washi max-[339px]:sr-only sm:text-xl">{meta.title}</h1>
-          </div>
-          <div className="flex items-center gap-1 sm:gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                playSound("tap");
-                setRules(true);
-              }}
-              className="plate plate--ghost plate--sm !h-10 !min-h-10 whitespace-nowrap !px-3 !text-sm"
-            >
-              {t.rules}
-            </button>
-            <LangToggle className="hidden sm:inline-flex" />
-            <SoundToggle className="!h-10 !min-h-10 !w-10" />
-          </div>
-        </div>
-      </header>
-
-      <main className="relative z-10 flex flex-1 flex-col">{children}</main>
-
-      <Modal open={rules} onClose={() => setRules(false)} title={t.rules}>
+      <Modal open={rules} onClose={() => setRules(false)} title={c.rules}>
         <RulesList rules={meta.rules} />
-        <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
-          <PlateButton variant="primary" className="flex-1" onClick={tutorial}>
-            {t.startTutorial}
-          </PlateButton>
-          <LangToggle className="inline-flex self-center sm:hidden" />
-        </div>
+        <PlateButton
+          variant="primary"
+          className="mt-7 w-full"
+          sound="select"
+          onClick={() => {
+            setRules(false);
+            startTour(game);
+          }}
+        >
+          {t.startTutorial}
+        </PlateButton>
       </Modal>
 
       <Modal open={leaving} onClose={() => setLeaving(false)} title={t.leaveTitle}>
@@ -150,19 +132,6 @@ export function GameShell({
           </PlateButton>
         </div>
       </Modal>
-    </div>
-  );
-}
-
-export function RulesList({ rules }: { rules: string[] }) {
-  return (
-    <ol className="space-y-3.5">
-      {rules.map((r, i) => (
-        <li key={i} className="flex gap-3.5">
-          <span className="w-5 shrink-0 font-display text-2xl leading-none text-gold">{i + 1}</span>
-          <p className="leading-relaxed text-ivory/90">{r}</p>
-        </li>
-      ))}
-    </ol>
+    </GameFrame>
   );
 }

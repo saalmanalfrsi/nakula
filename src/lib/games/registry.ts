@@ -64,7 +64,7 @@ const TEXT = defineCopy<Record<GameId, GameText>>({
       tagline: "One word from your Spymaster. Find every card it points to.",
       rules: [
         "Split into Red and Blue. Each team picks a Spymaster.",
-        "Only Spymasters see the secret key. Pass them the phone on their turn.",
+        "Only Spymasters see the secret key.",
         "The Spymaster gives one word and a number, like OCEAN 2.",
         "Guessers tap cards. A neutral or rival card ends the turn.",
         "Find all your cards first. Touch the Assassin and you lose.",
@@ -83,9 +83,9 @@ const TEXT = defineCopy<Record<GameId, GameText>>({
     impostor: {
       tagline: "One of you got a different word. Find them.",
       rules: [
-        "Pass the phone. Each player reads their secret word alone.",
+        "Each player reads a secret word alone.",
         "The Impostor gets a different word, or none at all.",
-        "Take turns saying one word about your secret.",
+        "Take turns giving one word about your secret.",
         "Discuss, then vote someone out.",
         "Catch every Impostor to win. Impostors win by outlasting you.",
       ],
@@ -106,7 +106,7 @@ const TEXT = defineCopy<Record<GameId, GameText>>({
       tagline: "Satu kata dari Spymaster. Cari semua kartunya.",
       rules: [
         "Bagi jadi Tim Merah dan Tim Biru. Tiap tim memilih satu Spymaster.",
-        "Hanya Spymaster yang melihat kunci rahasia. Berikan HP saat gilirannya.",
+        "Hanya Spymaster yang melihat kunci rahasia.",
         "Spymaster memberi satu kata dan satu angka, misalnya LAUT 2.",
         "Penebak mengetuk kartu. Kartu netral atau milik lawan mengakhiri giliran.",
         "Temukan semua kartu timmu lebih dulu. Sentuh Assassin dan kamu kalah.",
@@ -125,9 +125,9 @@ const TEXT = defineCopy<Record<GameId, GameText>>({
     impostor: {
       tagline: "Satu orang dapat kata yang beda. Cari dia.",
       rules: [
-        "Oper HP. Tiap pemain membaca kata rahasianya sendirian.",
+        "Tiap pemain membaca kata rahasianya sendirian.",
         "Impostor mendapat kata yang berbeda, atau tidak sama sekali.",
-        "Bergiliran sebut satu kata tentang rahasiamu.",
+        "Bergiliran memberi satu kata tentang rahasiamu.",
         "Diskusi, lalu pilih siapa yang dikeluarkan.",
         "Warga menang jika semua Impostor tertangkap. Impostor menang jika bertahan.",
       ],

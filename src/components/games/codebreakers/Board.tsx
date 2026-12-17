@@ -14,7 +14,7 @@ export function BoardGrid({ size, children, label, tour }: { size: BoardSize; ch
 
 export function BoardCell({ size, children }: { size: BoardSize; children: React.ReactNode }) {
   return (
-    <div role="gridcell" className={`${size === 25 ? "aspect-[5/6]" : "aspect-square"} md:aspect-[3/2] short:aspect-[3/1]`}>
+    <div role="gridcell" className={`relative ${size === 25 ? "aspect-[5/6]" : "aspect-square"} md:aspect-[3/2] short:aspect-[3/1]`}>
       {children}
     </div>
   );

@@ -8,6 +8,7 @@ import {
   currentEncoder,
   isValidCode,
   newCode,
+  pastCodes,
   slotNotes,
   type CipherPlayer,
   type CipherState,
@@ -287,5 +288,28 @@ describe("public projections", () => {
 
     const res = createResonance({ players, settings: DEFAULT_RES_SETTINGS, rng: mulberry32(3), now: 0 });
     expect(publicRes(res)).not.toHaveProperty("target");
+  });
+});
+
+describe("clues said out loud", () => {
+  it("lets Cipher go on without words and keeps the codes that were shown", () => {
+    let s = createCipher({ players: cipherPlayers, rng: mulberry32(21), now: 0 });
+    s = cipherReducer(cipherReducer(s, { type: "wordsSeen" }), { type: "wordsSeen" });
+    const team = s.currentTeam;
+    s = cipherReducer(s, { type: "openEncode", rng: mulberry32(22) });
+    const code = s.code!;
+    s = cipherReducer(s, { type: "sayClues" });
+    expect(s.phase.kind).toBe("decode");
+    expect(pastCodes(s, team)).toEqual([]);
+    s = cipherReducer(s, { type: "decode", guess: code });
+    expect(pastCodes(s, team)).toEqual([{ round: 1, code }]);
+  });
+
+  it("moves Resonance from the Seer to the dial", () => {
+    const players: ResPlayer[] = cipherPlayers;
+    let s = createResonance({ players, settings: DEFAULT_RES_SETTINGS, rng: mulberry32(23), now: 0 });
+    expect(resReducer(s, { type: "sayClue" })).toBe(s);
+    s = resReducer(resReducer(s, { type: "openSeer" }), { type: "sayClue" });
+    expect(s).toMatchObject({ phase: { kind: "guess" }, clue: "", dial: 50 });
   });
 });

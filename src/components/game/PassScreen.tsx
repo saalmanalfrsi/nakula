@@ -1,7 +1,8 @@
 "use client";
 
 import { motion } from "motion/react";
-import { HoldButton } from "@/components/ui/HoldButton";
+import { useEffect, useState } from "react";
+import { PlateButton } from "@/components/ui/PlateButton";
 import type { Team } from "@/lib/games/teams";
 import { useCopy } from "@/lib/i18n";
 import { COMMON } from "@/lib/strings";
@@ -22,10 +23,15 @@ function clothLines(text: string): string[] {
   }
 }
 
+/** Taps this soon after the curtain drops belong to the screen before it. */
+const ARM_AFTER = 450;
+/** The curtain rolls up before the secret shows. */
+const ROLL_UP = 340;
+
 /**
  * The privacy gate shown before any secret screen: a shop curtain with the
- * name of the person who should hold the phone. It only opens after a press
- * and hold, so nothing secret is in the page before that.
+ * name of the person who should have the phone. One tap rolls it up; nothing
+ * secret is in the page before that.
  */
 export function PassScreen({
   name,
@@ -33,7 +39,7 @@ export function PassScreen({
   note,
   title,
   message,
-  holdLabel,
+  openLabel,
   onReveal,
   footer,
 }: {
@@ -44,11 +50,26 @@ export function PassScreen({
   /** Replaces the "pass the phone to" line for group screens. */
   title?: string;
   message?: string;
-  holdLabel?: string;
+  openLabel?: string;
   onReveal: () => void;
   footer?: React.ReactNode;
 }) {
   const t = useCopy(COMMON);
+  const [armed, setArmed] = useState(false);
+  const [opening, setOpening] = useState(false);
+
+  useEffect(() => {
+    const id = setTimeout(() => setArmed(true), ARM_AFTER);
+    return () => clearTimeout(id);
+  }, []);
+  useEffect(() => {
+    if (!opening) return;
+    const id = setTimeout(onReveal, ROLL_UP);
+    return () => clearTimeout(id);
+    // The callback may be a new function on every render; the curtain rolls up once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [opening]);
+
   // The text fills the cloth: its longest line sets the width, its lines the height.
   const lines = title ? clothLines(title) : name.split(" ");
   const fit = { "--len": Math.max(...lines.map((l) => l.length), 5), "--lines": title ? lines.length : 1.7 } as React.CSSProperties;
@@ -62,12 +83,11 @@ export function PassScreen({
             className="noren-cloth"
             style={{ "--i": i } as React.CSSProperties}
             initial={{ scaleY: 0.25 }}
-            animate={{ scaleY: 1 }}
-            exit={{ scaleY: 0.1, transition: { duration: 0.26, ease: "easeIn", delay: i * 0.03 } }}
-            transition={{ type: "spring", stiffness: 120, damping: 13, delay: i * 0.05 }}
+            animate={{ scaleY: opening ? 0.06 : 1 }}
+            transition={opening ? { duration: 0.26, ease: "easeIn", delay: i * 0.03 } : { type: "spring", stiffness: 120, damping: 13, delay: i * 0.05 }}
           />
         ))}
-        <h2 className="noren-text">
+        <motion.h2 className="noren-text" animate={{ opacity: opening ? 0 : 1, y: opening ? -40 : 0 }} transition={{ duration: 0.2 }}>
           {title ? (
             <span className="noren-name" style={fit}>
               {lines.map((line) => (
@@ -84,13 +104,15 @@ export function PassScreen({
               </span>
             </>
           )}
-        </h2>
+        </motion.h2>
       </div>
 
       {note && <p className={`mt-7 font-bold short:mt-3 ${team ? TEAM_TEXT[team] : "text-gold"}`}>{note}</p>}
       <p className="mx-auto mt-1.5 max-w-sm text-haze">{message ?? t.lookAway}</p>
-      <div data-tour="hold" className="mt-7 flex w-full max-w-sm justify-center short:mt-3">
-        <HoldButton onComplete={onReveal} label={holdLabel ?? t.holdToReveal} variant={team === "red" ? "red" : team === "blue" ? "blue" : "primary"} />
+      <div data-tour="open" className="mt-7 w-full max-w-sm short:mt-3">
+        <PlateButton variant={team ?? "primary"} size="lg" className="w-full" sound="reveal" onClick={() => armed && setOpening(true)}>
+          {openLabel ?? t.open}
+        </PlateButton>
       </div>
       {footer && <div className="mt-7 w-full max-w-md">{footer}</div>}
     </div>

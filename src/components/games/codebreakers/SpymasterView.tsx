@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { Incense } from "@/components/game/Incense";
 import { PlateButton } from "@/components/ui/PlateButton";
-import { TourStage, useTourHolds } from "@/components/tour/Tour";
+import { useTourHolds } from "@/components/tour/Tour";
 import { defineCopy, useCopy } from "@/lib/i18n";
 import { playSound } from "@/lib/sound";
 import { COMMON } from "@/lib/strings";
@@ -21,8 +21,9 @@ const COPY = defineCopy({
     howMany: "How many cards?",
     unlimited: "Unlimited",
     give: "Give clue",
+    aloud: "Say one word out loud. How many cards does it point to?",
+    start: "Hide the key, start guessing",
     moreTime: "+30 seconds",
-    hide: "Hide key",
     previous: "Previous clues",
     guessed: (n: number) => `${n} guessed`,
     error: {
@@ -42,8 +43,9 @@ const COPY = defineCopy({
     howMany: "Berapa kartu?",
     unlimited: "Tanpa batas",
     give: "Kirim petunjuk",
+    aloud: "Ucapkan satu kata. Untuk berapa kartu?",
+    start: "Tutup kunci, mulai menebak",
     moreTime: "+30 detik",
-    hide: "Tutup kunci",
     previous: "Petunjuk sebelumnya",
     guessed: (n: number) => `${n} ditebak`,
     error: {
@@ -59,19 +61,27 @@ const COPY = defineCopy({
 
 const COUNTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
 
-/** Private screen: the secret key plus the clue form. Rendered only in the spymaster phase. */
+/**
+ * Private screen: the secret key plus the clue form. Rendered only in the
+ * spymaster phase. Around one phone the word is said out loud and only its
+ * number is set; from afar the word is typed.
+ */
 export function SpymasterView({
   state,
+  timeLeft,
+  spoken = false,
   onClue,
-  onHide,
   onTick,
   onMoreTime,
+  children,
 }: {
   state: CbState;
+  timeLeft: number | null;
+  spoken?: boolean;
   onClue: (word: string, count: number) => void;
-  onHide: () => void;
-  onTick: () => void;
+  onTick?: () => void;
   onMoreTime: () => void;
+  children?: React.ReactNode;
 }) {
   const t = useCopy(COPY);
   const c = useCopy(COMMON);
@@ -87,6 +97,11 @@ export function SpymasterView({
   const showError = touched && error;
 
   const submit = () => {
+    if (spoken) {
+      playSound("reveal");
+      onClue("", count);
+      return;
+    }
     setTouched(true);
     if (error) {
       playSound("wrong");
@@ -98,27 +113,27 @@ export function SpymasterView({
 
   const teamClass = team === "red" ? "text-red-team" : "text-blue-team";
 
-  const explained = !useTourHolds("codebreakers", "spymaster");
-  const running = state.timeLeft != null && explained;
+  const held = useTourHolds("codebreakers", "spymaster") && spoken;
+  const running = timeLeft != null && !held;
   useEffect(() => {
-    if (!running) return;
+    if (!running || !onTick) return;
     const id = setInterval(onTick, 1000);
     return () => clearInterval(id);
   }, [running, onTick]);
   useEffect(() => {
-    if (running && state.timeLeft != null && state.timeLeft <= 10) playSound("tick");
-  }, [running, state.timeLeft]);
+    if (running && timeLeft != null && timeLeft <= 10 && timeLeft > 0) playSound("tick");
+  }, [running, timeLeft]);
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-4 px-3 lg:max-w-6xl pb-[calc(env(safe-area-inset-bottom)+16px)] pt-4 sm:px-6">
       <h2 className={`font-display text-2xl leading-tight sm:text-3xl ${teamClass}`}>{t.yourKey(spymaster?.name ?? "Spymaster")}</h2>
 
-      {state.timeLeft != null && (
+      {timeLeft != null && (
         <div
           data-tour="clock"
           className="float-bar sticky top-[calc(max(env(safe-area-inset-top),0.5rem)+3.9rem)] z-20 py-2 pl-4 pr-2 sm:top-[calc(max(env(safe-area-inset-top),0.75rem)+4.4rem)] sm:pl-5 short:top-2"
         >
-          <Incense left={state.timeLeft} total={state.settings.clueTimer}>
+          <Incense left={timeLeft} total={state.settings.clueTimer}>
             <PlateButton variant="secondary" size="sm" className="shrink-0 whitespace-nowrap !px-3" onClick={onMoreTime}>
               {t.moreTime}
             </PlateButton>
@@ -160,41 +175,45 @@ export function SpymasterView({
               submit();
             }}
           >
-            <label htmlFor="clue" className="font-bold text-ivory">
-              {t.clue}
-            </label>
-            <input
-              data-tour="clue"
-              id="clue"
-              value={word}
-              onChange={(e) => setWord(e.target.value.replace(/\s/g, ""))}
-              onBlur={() => word && setTouched(true)}
-              maxLength={MAX_CLUE_LENGTH}
-              placeholder={t.oneWord}
-              autoComplete="off"
-              autoCapitalize="characters"
-              spellCheck={false}
-              enterKeyHint="send"
-              className="field mt-2 !h-14 font-display !text-2xl uppercase"
-              aria-invalid={!!showError}
-              aria-describedby="clue-error"
-            />
-            <AnimatePresence>
-              {showError && (
-                <motion.p
-                  id="clue-error"
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: "auto" }}
-                  exit={{ opacity: 0, height: 0 }}
-                  className="mt-2 text-sm text-red-team"
-                >
-                  {error}
-                </motion.p>
-              )}
-            </AnimatePresence>
+            {!spoken && (
+              <>
+                <label htmlFor="clue" className="font-bold text-ivory">
+                  {t.clue}
+                </label>
+                <input
+                  data-tour="clue"
+                  id="clue"
+                  value={word}
+                  onChange={(e) => setWord(e.target.value.replace(/\s/g, ""))}
+                  onBlur={() => word && setTouched(true)}
+                  maxLength={MAX_CLUE_LENGTH}
+                  placeholder={t.oneWord}
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  enterKeyHint="send"
+                  className="field mt-2 !h-14 font-display !text-2xl uppercase"
+                  aria-invalid={!!showError}
+                  aria-describedby="clue-error"
+                />
+                <AnimatePresence>
+                  {showError && (
+                    <motion.p
+                      id="clue-error"
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: "auto" }}
+                      exit={{ opacity: 0, height: 0 }}
+                      className="mt-2 text-sm text-red-team"
+                    >
+                      {error}
+                    </motion.p>
+                  )}
+                </AnimatePresence>
+              </>
+            )}
 
-            <p className="mt-5 font-bold text-ivory">{t.howMany}</p>
-            <div data-tour="count" className="mt-2 grid grid-cols-5 gap-2 sm:grid-cols-10 lg:grid-cols-5" role="radiogroup" aria-label={t.howMany}>
+            <p className={`text-balance font-bold text-ivory ${spoken ? "text-lg leading-snug" : "mt-5"}`}>{spoken ? t.aloud : t.howMany}</p>
+            <div data-tour="count" className="mt-3 grid grid-cols-5 gap-2 sm:grid-cols-10 lg:grid-cols-5" role="radiogroup" aria-label={t.howMany}>
               {COUNTS.map((n) => (
                 <button
                   key={n}
@@ -215,17 +234,14 @@ export function SpymasterView({
               ))}
             </div>
 
-            <div className="mt-6 flex flex-col gap-3 sm:flex-row lg:flex-col">
-              <PlateButton type="submit" data-tour="give" variant={team === "red" ? "red" : "blue"} size="lg" className="flex-1 lg:flex-none" sound={false}>
-                {t.give}
-              </PlateButton>
-              <PlateButton type="button" variant="ghost" size="lg" onClick={onHide}>
-                {t.hide}
+            <div className="mt-6">
+              <PlateButton type="submit" data-tour="give" variant={team} size="lg" className="w-full" sound={false}>
+                {spoken ? t.start : t.give}
               </PlateButton>
             </div>
           </form>
 
-          {state.history.length > 0 && (
+          {!spoken && state.history.length > 0 && (
             <details className="px-1 text-sm text-haze">
               <summary className="cursor-pointer py-1 font-bold text-ivory">{t.previous}</summary>
               <ul className="mt-3 space-y-1.5">
@@ -242,7 +258,7 @@ export function SpymasterView({
           )}
         </div>
       </div>
-      <TourStage game="codebreakers" stage="spymaster" />
+      {children}
     </div>
   );
 }

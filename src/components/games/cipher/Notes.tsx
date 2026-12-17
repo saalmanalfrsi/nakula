@@ -5,8 +5,8 @@ import { COMMON } from "@/lib/strings";
 import type { Team } from "@/lib/games/teams";
 
 const COPY = defineCopy({
-  en: { notes: (team: string) => `Clues from ${team} so far` },
-  id: { notes: (team: string) => `Petunjuk ${team} sejauh ini` },
+  en: { notes: (team: string) => `Clues from ${team} so far`, codes: (team: string) => `Codes from ${team} so far` },
+  id: { notes: (team: string) => `Petunjuk ${team} sejauh ini`, codes: (team: string) => `Kode ${team} sejauh ini` },
 });
 
 /**
@@ -34,6 +34,26 @@ export function NotesGrid({ team, notes }: { team: Team; notes: string[][] }) {
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** The codes a team has used, for tables that say their clues and remember them. */
+export function PastCodes({ team, codes }: { team: Team; codes: { round: number; code: number[] }[] }) {
+  const t = useCopy(COPY);
+  const c = useCopy(COMMON);
+  if (!codes.length) return null;
+  return (
+    <div className="sheet">
+      <p className={`font-bold ${team === "red" ? "text-[#b5344b]" : "text-[#245a9c]"}`}>{t.codes(c.team[team])}</p>
+      <ol className="mt-2 flex flex-wrap gap-x-7 gap-y-1.5">
+        {codes.map(({ round, code }) => (
+          <li key={round} className="flex items-baseline gap-2">
+            <span className="text-sm">{round}.</span>
+            <span className="font-display text-2xl leading-none tracking-[0.12em]">{code.join("")}</span>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }

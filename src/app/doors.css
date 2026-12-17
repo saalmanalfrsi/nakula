@@ -147,7 +147,7 @@
 }
 .door-name {
   font-family: var(--font-display);
-  font-size: clamp(1.7rem, 2.75vw, 3.3rem);
+  font-size: clamp(1.3rem, 2.75vw, 3.3rem);
   line-height: 1.05;
   white-space: nowrap;
 }
@@ -178,6 +178,14 @@
   }
   .door:is(:hover, :focus-within) .game-art {
     transform: scale(1.05);
+  }
+}
+@media (min-width: 600px) and (max-height: 500px) {
+  .doors {
+    min-height: 320px;
+  }
+  .door-label {
+    padding: 4rem 0.5rem 1.1rem;
   }
 }
 /* Phones and upright tablets: two by two, inside the bars. */
@@ -221,12 +229,137 @@
   }
 }
 
-/* ───────────── The ledger on the mat: last games and settings ───────────── */
+/* ───────────── Two doors inside a game: one phone or everyone's own ───────────── */
+
+.doors--two {
+  flex: 1;
+  height: auto;
+  min-height: 100svh;
+  /* They stand behind the floating bar. */
+  margin-top: calc(-1 * (max(env(safe-area-inset-top), 0.75rem) + 4rem));
+  overflow: clip;
+}
+.doors--two .door {
+  transition:
+    flex-grow 0.9s var(--ease-silk),
+    transform 0.5s cubic-bezier(0.6, 0, 0.3, 1);
+}
+.doors--two .door-link {
+  width: 100%;
+  cursor: pointer;
+}
+.doors--two .door-art .game-art {
+  width: max(100%, 58vw);
+}
+.doors--two .door-name {
+  font-size: clamp(2.2rem, 4vw, 4.6rem);
+}
+.doors--two[data-open="true"] .door:first-child {
+  transform: translateX(-102%);
+}
+.doors--two[data-open="true"] .door:last-child {
+  transform: translateX(102%);
+}
+@media (hover: hover) and (min-width: 768px) {
+  .doors--two .door:is(:hover, :focus-within) {
+    flex-grow: 1.18;
+  }
+}
+@media (max-width: 767px), (max-aspect-ratio: 1/1) {
+  .doors--two {
+    grid-template: 1fr 1fr / 1fr;
+    margin-top: calc(-1 * (max(env(safe-area-inset-top), 0.5rem) + 3.5rem));
+    padding-bottom: 0;
+  }
+  .doors--two .door-art .game-art {
+    width: 100%;
+  }
+  .doors--two .door-label {
+    padding: 3rem 1rem max(env(safe-area-inset-bottom), 1.3rem);
+  }
+  .doors--two .door-name {
+    font-size: clamp(1.65rem, 8.4vw, 4rem);
+  }
+}
+@media (min-width: 600px) and (max-height: 500px) {
+  .doors--two {
+    min-height: calc(100svh - 4.6rem);
+    margin-top: 0.4rem;
+  }
+  .doors--two .door-label {
+    padding-bottom: 1rem;
+  }
+}
+
+/* The phone goes round: it stops under each mask, which lights up. */
+.art-hand {
+  animation: art-hand 8s var(--ease-silk) infinite;
+}
+@keyframes art-hand {
+  0%,
+  15%,
+  100% {
+    transform: translate(66px, 460px);
+  }
+  25%,
+  40% {
+    transform: translate(140px, 424px);
+  }
+  50%,
+  65% {
+    transform: translate(260px, 424px);
+  }
+  75%,
+  90% {
+    transform: translate(334px, 460px);
+  }
+}
+.art-dim {
+  animation: art-dim 8s linear var(--lag) infinite;
+}
+@keyframes art-dim {
+  0%,
+  17%,
+  96%,
+  100% {
+    opacity: 0;
+  }
+  26%,
+  88% {
+    opacity: 0.78;
+  }
+}
+.art-pulse {
+  animation: art-pulse 4.5s linear var(--lag) infinite;
+}
+@keyframes art-pulse {
+  from {
+    stroke-dashoffset: 107;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.art-nod {
+  animation: art-nod 5s ease-in-out var(--lag) infinite alternate;
+}
+@keyframes art-nod {
+  0%,
+  55% {
+    transform: translateY(0);
+  }
+  75%,
+  100% {
+    transform: translateY(-7px);
+  }
+}
+
+/* ───────────── The ledger on the mat: last games ───────────── */
 
 .mat {
   position: relative;
   overflow: clip;
-  padding: clamp(3.5rem, 9vw, 7rem) 1.1rem clamp(5rem, 11vw, 8rem);
+  padding: clamp(3.5rem, 9vw, 6rem) 1.1rem clamp(5rem, 11vw, 7rem);
   background:
     linear-gradient(rgb(26 12 18 / 0.85), transparent 5rem, transparent calc(100% - 9rem), #0c0718),
     radial-gradient(60rem 34rem at 50% 45%, rgb(255 206 130 / 0.16), transparent),
@@ -237,74 +370,35 @@
 }
 .ledger {
   --color-ivory: #2a1438;
-  --color-washi: #2a1438;
   --color-haze: #6a5266;
-  --color-dusk: #846d7c;
-  --color-lavender: #2a1438;
   --color-red-team: #a82c43;
   --color-blue-team: #215391;
   --color-gold: #8a5a1c;
-  --fold: 0deg;
-  position: relative;
-  max-width: 27rem;
+  max-width: 30rem;
   margin: 0 auto;
+  padding: clamp(1.8rem, 5vw, 2.8rem) clamp(1.35rem, 4.5vw, 2.8rem);
   color: var(--color-ivory);
-  /* The cover peeks out around the pages. */
-  padding: 0 0 9px;
   border-radius: 5px;
-  background: #8e2036;
+  background: linear-gradient(rgb(96 52 34 / 0.3), rgb(96 52 34 / 0.06) 2.2rem, transparent 5rem), #f8eedd;
+  /* The cover peeks out around the page. */
   box-shadow:
     0 0 0 7px #8e2036,
+    0 9px 0 7px #6f1729,
     0 34px 50px 6px rgb(12 6 20 / 0.55);
 }
-.ledger :is(.rail, .plate, .knob) {
-  --color-ivory: #f7f1fa;
-  --color-washi: #f6ead8;
-  --color-haze: #b4a5cf;
-}
-.ledger .range {
-  --color-blush: #c93a45;
-  --color-ivory: #f6ead8;
-  --color-mystic: #8e2036;
-  background: linear-gradient(90deg, var(--color-blush) var(--fill, 50%), rgb(42 20 56 / 0.18) var(--fill, 50%));
-}
-.ledger .range::-webkit-slider-thumb {
-  box-shadow: none;
-}
-.ledger-page {
-  position: relative;
-  padding: clamp(1.8rem, 5vw, 3.2rem) clamp(1.35rem, 4.5vw, 3.2rem);
-  background: linear-gradient(var(--fold), rgb(96 52 34 / 0.3), rgb(96 52 34 / 0.06) 2.2rem, transparent 5rem), #f8eedd;
-}
-.ledger-page + .ledger-page {
-  --fold: 180deg;
-}
-.ledger-page li {
+.ledger li {
   border-top: 2px dotted rgb(42 20 56 / 0.22);
 }
-.ledger-page li:first-child {
+.ledger li:first-child {
   border-top: 3px solid #2a1438;
-}
-@media (min-width: 860px) {
-  .ledger[data-spread="true"] {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    max-width: 66rem;
-  }
-  .ledger[data-spread="true"] .ledger-page {
-    --fold: 270deg;
-  }
-  .ledger[data-spread="true"] .ledger-page + .ledger-page {
-    --fold: 90deg;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html:not([data-motion="full"]) :is(.art-swing, .art-roll, .art-part-l, .art-part-r, .art-needle, .door) {
+  html:not([data-motion="full"]) :is(.art-swing, .art-roll, .art-part-l, .art-part-r, .art-needle, .art-hand, .art-dim, .art-pulse, .art-nod, .door) {
     animation: none;
   }
 }
-html[data-motion="reduced"] :is(.art-swing, .art-roll, .art-part-l, .art-part-r, .art-needle, .door) {
+html[data-motion="reduced"] :is(.art-swing, .art-roll, .art-part-l, .art-part-r, .art-needle, .art-hand, .art-dim, .art-pulse, .art-nod, .door) {
   animation: none;
 }
 }

@@ -34,6 +34,7 @@ export interface ResTurn {
   team: Team;
   seerId: string;
   spectrum: Spectrum;
+  /** Empty when the clue was said out loud. */
   clue: string;
   target: number;
   dial: number;
@@ -153,6 +154,10 @@ export type ResAction =
   | { type: "closeSeer" }
   | { type: "redraw"; rng: Rng }
   | { type: "giveClue"; clue: string }
+  /** The Seer says the clue out loud. */
+  | { type: "sayClue" }
+  /** Hands the card to the next teammate, with a new card and target. */
+  | { type: "nextSeer"; rng: Rng }
   | { type: "setDial"; value: number }
   | { type: "lockDial" }
   | { type: "rivalCall"; call: "left" | "right" | null }
@@ -171,6 +176,13 @@ export function resReducer(state: ResState, action: ResAction): ResState {
       const clue = action.clue.replace(/\s+/g, " ").trim().slice(0, 40);
       if (!clue) return state;
       return { ...state, clue, dial: 50, phase: { kind: "guess" } };
+    }
+    case "sayClue":
+      return state.phase.kind === "seer" ? { ...state, clue: "", dial: 50, phase: { kind: "guess" } } : state;
+    case "nextSeer": {
+      if (state.phase.kind !== "seer") return state;
+      const team = state.currentTeam;
+      return { ...state, ...drawSpectrum(state, action.rng), seerCursor: { ...state.seerCursor, [team]: state.seerCursor[team] + 1 } };
     }
     case "setDial": {
       if (state.phase.kind !== "guess") return state;
