@@ -4,6 +4,7 @@ import { GAMES, type GameId } from "@/lib/games/registry";
 import { balanceTeams, cleanName, ensureLeaders, moveToTeam, setLeader, TEAMS, type Team } from "@/lib/games/teams";
 import type { Lang } from "@/lib/copy";
 import { uid, type Rng } from "@/lib/random";
+import { hasSeat, kitJoin, kitLeave } from "./kitsune";
 import { act, cleanSettings, deal, mayTalk, skip, stepOf, viewOf } from "./plays";
 import { startProblem } from "./start";
 import {
@@ -46,13 +47,14 @@ function newMember(name: string, team: Team, rng: Rng, now: number): StoredMembe
   return { id: uid(rng, 10), token: uid(rng, 32), conn: "", name, team, leader: false, away: now };
 }
 
-export function createRoom(input: { code: string; game: GameId; name: string; lang: Lang }, { now, rng }: Moment): Outcome & { pass?: StoredMember } {
+export function createRoom(input: { code: string; game: GameId; name: string; lang: Lang; quick?: boolean }, { now, rng }: Moment): Outcome & { pass?: StoredMember } {
   const name = cleanName(input.name);
   if (!name) return refuse("name");
   const first = newMember(name, "red", rng, now);
   return {
     pass: first,
     room: {
+      ...(input.quick ? { quick: true } : {}),
       code: input.code,
       rev: 1,
       lang: input.lang,
@@ -85,7 +87,26 @@ export function joinRoom(room: Room, rawName: string, { now, rng }: Moment): Out
   for (let n = 2; taken.has(free.toLowerCase()); n++) free = `${name.slice(0, 13)} ${n}`;
   const red = room.members.filter((m) => m.team === "red").length;
   const member = newMember(free, red <= room.members.length - red ? "red" : "blue", rng, now);
-  return { pass: member, room: { ...room, members: ensureLeaders([...room.members, member]) } };
+  // A table still filling up gives the newcomer a seat.
+  const play = room.play?.game === "kitsune" ? kitJoin(room.play, member, rng, now) : room.play;
+  return { pass: member, room: { ...room, play, members: ensureLeaders([...room.members, member]) } };
+}
+
+/** Deals the table of a quick match at once: it starts filling as soon as it opens. */
+export function startQuick(room: Room, { now, rng }: Moment): Room {
+  return { ...room, play: deal(room, rng, now).play, since: now };
+}
+
+/** Sits down at a quick match table that still has a free seat. */
+export function joinQuick(room: Room, name: string, at: Moment): Outcome & { pass?: StoredMember } {
+  if (!room.quick || room.play?.game !== "kitsune" || !hasSeat(room.play)) return refuse("full");
+  return joinRoom(room, name, at);
+}
+
+/** Takes a member out of the room, and out of the game they are in. */
+function without(room: Room, id: string, { now, rng }: Moment): Partial<Room> {
+  const members = ensureLeaders(room.members.filter((m) => m.id !== id));
+  return room.play?.game === "kitsune" ? { members, play: kitLeave(room.play, room, id, rng, now) } : { members };
 }
 
 /** The next player of each team becomes Spymaster. */
@@ -106,6 +127,7 @@ export function applyOp(room: Room, memberId: string, op: RoomOp, { now, rng }: 
   const me = room.members.find((m) => m.id === memberId);
   if (!me) return refuse("gone");
   const host = hostOf(room.members, now)?.id === me.id;
+  const by = { id: me.id, host, now, rng, members: room.members };
   const inLobby = !room.play;
   const over = room.play?.state.phase.kind === "over";
   const done = (patch: Partial<Room>): Outcome => {
@@ -121,10 +143,10 @@ export function applyOp(room: Room, memberId: string, op: RoomOp, { now, rng }: 
     case "away":
       return me.away ? same : done({ members: room.members.map((m) => (m.id === me.id ? { ...m, away: now } : m)) });
     case "leave":
-      return done({ members: ensureLeaders(room.members.filter((m) => m.id !== me.id)) });
+      return done(without(room, me.id, { now, rng }));
     case "kick":
-      if (!host || op.member === me.id) return refuse("denied");
-      return done({ members: ensureLeaders(room.members.filter((m) => m.id !== op.member)) });
+      if (!host || op.member === me.id || room.quick) return refuse("denied");
+      return done(without(room, op.member, { now, rng }));
     case "team":
       if (!inLobby || !(host || op.member === me.id) || !TEAMS.includes(op.team)) return refuse("denied");
       return done({ members: moveToTeam(room.members, op.member, op.team) });
@@ -139,29 +161,29 @@ export function applyOp(room: Room, memberId: string, op: RoomOp, { now, rng }: 
     case "settings":
       return inLobby && host ? done({ settings: cleanSettings(room.game, op.settings) }) : refuse("denied");
     case "start": {
-      if (!host || !(inLobby || over) || startProblem(room)) return refuse("denied");
+      if (!host || !(inLobby || over) || startProblem(room) || room.quick) return refuse("denied");
       const ready = over && room.game === "codebreakers" ? { ...room, members: rotateLeaders(room.members) } : room;
       const dealt = deal({ ...ready, members: ensureLeaders(ready.members) }, rng, now);
       return done({ members: ready.members, play: dealt.play, recent: dealt.recent, chat: [] });
     }
     case "lobby":
-      return host ? done({ play: null, chat: [] }) : refuse("denied");
+      return host && !room.quick ? done({ play: null, chat: [] }) : refuse("denied");
     case "skip": {
       if (!room.play || !(host || now - room.since > STALL_AFTER)) return refuse("denied");
-      const play = skip(room.play, { id: me.id, host, now, rng });
+      const play = skip(room.play, by);
       return play ? done({ play }) : same;
     }
     case "chat": {
       const text = String(op.text).replace(/\s+/g, " ").trim().slice(0, CHAT_LENGTH);
-      if (!text || !room.play || !mayTalk(room.play, me.id)) return refuse("denied");
+      if (!text || !room.play || room.quick || !mayTalk(room.play, me.id)) return refuse("denied");
       // Team talk stays inside the team until the game is over.
-      const team = room.game === "impostor" || over ? null : me.team;
+      const team = room.game === "impostor" || room.game === "kitsune" || over ? null : me.team;
       const line = { id: room.chatSeq + 1, from: me.id, name: me.name, text, team };
       return done({ chat: [...room.chat, line].slice(-CHAT_KEPT), chatSeq: line.id });
     }
     case "play": {
       if (!room.play || !op.action || typeof op.action !== "object") return refuse("denied");
-      const play = act(room.play, { id: me.id, host, now, rng }, op.action);
+      const play = act(room.play, by, op.action);
       return play ? done({ play }) : same;
     }
     default:
@@ -183,9 +205,10 @@ export function viewRoom(room: Room, memberId: string, now: number): RoomView | 
     me: me.id,
     host: hostOf(room.members, now)?.id ?? me.id,
     since: room.since,
-    play: room.play ? viewOf(room.play, me.id) : null,
+    play: room.play ? viewOf(room.play, me.id, room.members) : null,
     chat: room.chat.filter((l) => l.team == null || l.team === me.team),
-    canTalk: !!room.play && mayTalk(room.play, me.id),
+    canTalk: !!room.play && !room.quick && mayTalk(room.play, me.id),
+    quick: !!room.quick,
   };
 }
 

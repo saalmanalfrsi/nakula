@@ -6,7 +6,7 @@
 
 import { defineCopy, type Lang } from "@/lib/copy";
 
-export type GameId = "codebreakers" | "cipher" | "impostor" | "resonance";
+export type GameId = "codebreakers" | "cipher" | "impostor" | "resonance" | "kitsune";
 
 /** Language independent facts about a game. */
 interface GameBase {
@@ -56,6 +56,13 @@ const BASE: GameBase[] = [
     maxPlayers: 12,
     href: "/play/resonance",
   },
+  {
+    id: "kitsune",
+    title: "Kitsune",
+    minPlayers: 2,
+    maxPlayers: 8,
+    href: "/play/kitsune",
+  },
 ];
 
 const TEXT = defineCopy<Record<GameId, GameText>>({
@@ -100,6 +107,16 @@ const TEXT = defineCopy<Record<GameId, GameText>>({
         "The center is worth 4 points. First team to the goal wins.",
       ],
     },
+    kitsune: {
+      tagline: "Match the top card. Empty your hand first.",
+      rules: [
+        "Everyone gets seven cards. Play one that matches the top card by color, number or symbol.",
+        "Skip passes over the next player, Turn reverses the order and +2 makes the next player draw two and miss a turn.",
+        "The Fox goes on anything and names the next color. The Fox +4 also makes the next player draw four, but only when you hold nothing in the color on the table.",
+        "Nothing fits? Draw one. If it fits, you may play it at once.",
+        "Ring the bell as you play your second to last card, or anyone can catch you and you draw two. First to empty their hand wins.",
+      ],
+    },
   },
   id: {
     codebreakers: {
@@ -140,6 +157,16 @@ const TEXT = defineCopy<Record<GameId, GameText>>({
         "Timnya memutar dial untuk menebak letaknya.",
         "Tim lawan boleh menebak kiri atau kanan untuk mencuri poin.",
         "Tepat di tengah bernilai 4 poin. Tim pertama yang mencapai target menang.",
+      ],
+    },
+    kitsune: {
+      tagline: "Cocokkan kartu teratas. Habiskan kartumu duluan.",
+      rules: [
+        "Semua dapat tujuh kartu. Mainkan kartu yang cocok dengan kartu teratas, entah warna, angka, atau simbolnya.",
+        "Lewati melompati pemain berikutnya, Putar membalik arah, dan +2 membuat pemain berikutnya mengambil dua kartu dan kehilangan giliran.",
+        "Rubah bisa ditaruh di atas kartu apa pun dan memilih warna berikutnya. Rubah +4 juga membuat pemain berikutnya mengambil empat, tapi hanya boleh dimainkan kalau kamu tidak punya kartu berwarna sama dengan yang sedang berlaku.",
+        "Tidak ada yang cocok? Ambil satu kartu. Kalau cocok, boleh langsung dimainkan.",
+        "Bunyikan lonceng saat memainkan kartu kedua terakhir. Kalau lupa, siapa pun bisa menangkapmu dan kamu mengambil dua kartu. Yang pertama menghabiskan kartu menang.",
       ],
     },
   },

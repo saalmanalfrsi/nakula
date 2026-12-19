@@ -7,6 +7,7 @@ import type { GameId } from "@/lib/games/registry";
 import { useGames } from "@/lib/games/useGames";
 import { defineCopy, useCopy } from "@/lib/i18n";
 import { useCalmMotion } from "@/lib/useCalmMotion";
+import { CardMatch } from "./CardMatch";
 import { EmaWall } from "./EmaWall";
 import { Fox } from "./Fox";
 import { MaskStage } from "./MaskStage";
@@ -15,8 +16,8 @@ import { PuzzleBox } from "./PuzzleBox";
 import { STRIPS } from "./tiles";
 
 const COPY = defineCopy({
-  en: { region: "The four games", play: "Play" },
-  id: { region: "Empat game", play: "Main" },
+  en: { region: "The five games", play: "Play" },
+  id: { region: "Lima game", play: "Main" },
 });
 
 const PLACES: { id: GameId; layout: "left" | "right" | "center"; sky: string }[] = [
@@ -24,13 +25,16 @@ const PLACES: { id: GameId; layout: "left" | "right" | "center"; sky: string }[]
   { id: "cipher", layout: "right", sky: "linear-gradient(#0a1024, #15265a 40%, #355a9c 68%, #86b0d6 86%)" },
   { id: "impostor", layout: "center", sky: "linear-gradient(#14060f, #43122c 40%, #90283c 68%, #e0764c 86%)" },
   { id: "resonance", layout: "center", sky: "linear-gradient(#150d2c, #4b2c66 40%, #a45a80 66%, #f0b184 86%)" },
+  { id: "kitsune", layout: "right", sky: "linear-gradient(#120a24, #3a1d52 40%, #93405e 68%, #efa069 86%)" },
 ];
+/** Where Resonance stands on the road: its dial turns the daylight. */
+const DIAL = PLACES.findIndex((p) => p.id === "resonance");
 const LAST = PLACES.length - 1;
 /** Share of the scroll spent resting on each side of a place's midpoint. */
 const HOLD = 0.06;
 const TRAVEL = (1 - HOLD * 2 * PLACES.length) / LAST;
 
-/** Road position (0 to 3) for a scroll progress (0 to 1): it lingers at each place and eases between them. */
+/** Road position (0 to the last place) for a scroll progress (0 to 1): it lingers at each place and eases between them. */
 function roadAt(p: number): number {
   for (let i = 0; i < LAST; i++) {
     const start = HOLD * 2 * (i + 1) + TRAVEL * i;
@@ -67,8 +71,10 @@ function Sky({ road, index }: { road: MotionValue<number>; index: number }) {
 /** Turning the Resonance dial pulls the sky toward night or day. */
 function Daylight({ road, day }: { road: MotionValue<number>; day: MotionValue<number> }) {
   const soft = useSpring(day, { stiffness: 60, damping: 18 });
-  const sun = useTransform([road, soft], ([r, d]: number[]) => Math.max(0, r - 2) * Math.max(0, d - 0.5) * 2);
-  const night = useTransform([road, soft], ([r, d]: number[]) => Math.max(0, r - 2) * Math.max(0, 0.5 - d) * 2);
+  // Only near the dial: the light fades in on the way there and out again after.
+  const near = (r: number) => Math.max(0, 1 - Math.abs(r - DIAL));
+  const sun = useTransform([road, soft], ([r, d]: number[]) => near(r) * Math.max(0, d - 0.5) * 2);
+  const night = useTransform([road, soft], ([r, d]: number[]) => near(r) * Math.max(0, 0.5 - d) * 2);
   return (
     <>
       <motion.div aria-hidden className="absolute inset-0 bg-[linear-gradient(#2c6ea6,#6db0cf_48%,#ffd999_84%)]" style={{ opacity: sun }} />
@@ -94,6 +100,7 @@ function Place({ index, road, day, still }: { index: number; road: MotionValue<n
         {id === "cipher" && <PuzzleBox />}
         {id === "impostor" && <MaskStage />}
         {id === "resonance" && <MoonDial day={day} />}
+        {id === "kitsune" && <CardMatch />}
       </div>
       <div className="place-go">
         <PlateButton href={game.href} gate variant="primary" size="lg" aria-label={`${t.play} ${game.title}`}>
@@ -105,7 +112,7 @@ function Place({ index, road, day, still }: { index: number; road: MotionValue<n
 }
 
 /**
- * One long painted road past the four games. Scrolling walks the fox along it;
+ * One long painted road past the five games. Scrolling walks the fox along it;
  * every stop has a small toy that plays by that game's real rule.
  */
 export function Journey() {
@@ -124,8 +131,8 @@ export function Journey() {
   const travel = useTransform([road, lead, width], ([r, l, w]: number[]) => (r + l) * w);
   const foxX = useTransform([lead, width], ([l, w]: number[]) => l * w);
   // The moon crosses the open sky between the names, never behind them.
-  const moonX = useTransform(road, [0, 1, 2, 3], ["31vw", "62vw", "86vw", "97vw"]);
-  const moonY = useTransform(road, [0, 1, 2, 3], ["13svh", "12svh", "20svh", "62svh"]);
+  const moonX = useTransform(road, [0, 1, 2, 3, 4], ["31vw", "62vw", "86vw", "97vw", "99vw"]);
+  const moonY = useTransform(road, [0, 1, 2, 3, 4], ["13svh", "12svh", "20svh", "62svh", "80svh"]);
   const moonOpacity = useTransform(road, [0, 2.2, 2.8], [1, 1, 0]);
 
   useEffect(() => {
@@ -161,7 +168,7 @@ export function Journey() {
   }
 
   return (
-    <section ref={section} aria-label={t.region} className="relative h-[560svh]" onFocus={onFocus}>
+    <section ref={section} aria-label={t.region} className="relative h-[700svh]" onFocus={onFocus}>
       <div ref={view} className="sticky top-0 h-[100svh] overflow-clip bg-midnight">
         {PLACES.map((p, i) => (
           <Sky key={p.id} road={road} index={i} />

@@ -1,6 +1,6 @@
 # NAKULA
 
-Four original party games inspired by Japanese festival nights. Sit together and pass **one phone** around, or play from afar with **everyone on their own phone**.
+Five party games inspired by Japanese festival nights. Sit together and pass **one phone** around, or play from afar with **everyone on their own phone**.
 
 Live site: https://nakula.vercel.app
 
@@ -12,8 +12,9 @@ Live site: https://nakula.vercel.app
 | 02 | **Cipher** | 4 to 12 | Each team hides four sigil words. Encoders give clues for a secret code while rivals try to intercept. |
 | 03 | **The Impostor** | 3 to 12 | Everyone shares a secret word except the impostor. Give clues, debate and vote. |
 | 04 | **Resonance** | 4 to 12 | A Seer sees a hidden target on a scale between two ideas. The team turns a dial to find it. |
+| 05 | **Kitsune** | 2 to 8 | A shedding card game on lacquer cards: match the top card, bend the turn order, ring the bell on your last card. |
 
-Every game asks first how you are playing: on one phone, or each on your own.
+The first four ask how you are playing: on one phone, or each on your own. Kitsune is played on everyone's own phone only.
 
 ## How one phone stays fair
 
@@ -33,6 +34,13 @@ One player opens a room and sends the link (`/r/CODE`) or reads out its four let
 * **Clues are typed**, team mates share a chat, see where the others point, and turn the same dial. Whoever holds a secret cannot write in the chat until it is out.
 * **Nobody gets stuck.** A phone that goes away is marked, the host can pass over someone who takes too long, and the next player becomes host when the host leaves.
 * **Rooms are temporary.** They disappear from the store a few hours after the last move.
+
+### Kitsune tables
+
+* **Seats fill themselves.** When a room has fewer players than seats, the table seats others one by one before the deal, and a player who leaves mid game keeps their seat, played on by the table. **Play now** puts a player at a table someone opened a moment ago, or opens one.
+* **Those seats play fair.** `botMove` (`src/lib/games/kitsune/bot.ts`) only receives its own hand and the public table, the same as a person in that seat. Which seats they are, who sits down next and what they will do stays on the server (`src/lib/rooms/kitsune.ts`).
+* **The server has no clock.** Each view carries `wake`, the next moment something is due, and phones nudge the server then. A nudge does one thing at most.
+* **Quick match tables** keep chat closed, since strangers sit together.
 
 Rooms need a Redis store with a REST API, such as Upstash for Redis from the Vercel Marketplace. Set `KV_REST_API_URL` and `KV_REST_API_TOKEN` (or the `UPSTASH_REDIS_REST_*` pair) and build again. Without a store the site offers the one phone mode only. In `npm run dev` rooms live in memory. To try a production build the same way, set `NAKULA_ROOMS=memory` for both `next build` and `next start`.
 

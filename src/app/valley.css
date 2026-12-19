@@ -700,8 +700,9 @@
     top: calc(var(--ty) * 100%);
     transform: translate(-50%, -88%) scale(calc(0.86 + var(--ty) * 0.2));
   }
+  /* Three abreast on a phone. */
   .lantern {
-    width: clamp(128px, 21vw, 180px);
+    width: clamp(108px, 27vw, 170px);
   }
   .lantern-paper {
     aspect-ratio: 1.02;
@@ -717,7 +718,7 @@
 }
 @media (max-height: 560px) and (min-aspect-ratio: 1/1) {
   .lantern {
-    width: 120px;
+    width: clamp(96px, 12.4vw, 120px);
   }
   .lantern-paper {
     border-width: 4px;
@@ -733,5 +734,45 @@
 html[data-motion="reduced"] :is(.kura-slip, .noh-cord, .ema-plaque),
 html[data-motion="reduced"] .lantern-paper::before {
   animation: none;
+}
+
+/* Kitsune in miniature. */
+.card-match {
+  --w: clamp(4.6rem, 9vw, 7.4rem);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(1rem, 3svh, 2rem);
+  padding-bottom: 2svh;
+}
+.card-match-pile {
+  position: relative;
+  width: var(--w);
+  border-radius: 50%;
+  outline: 3px solid rgb(231 197 138 / 0.5);
+  outline-offset: 0.9rem;
+}
+.card-match-hand {
+  display: flex;
+  gap: clamp(0.6rem, 1.6vw, 1.2rem);
+}
+.card-match-card {
+  display: block;
+  width: var(--w);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transition: translate 0.25s var(--ease-spring);
+}
+@media (hover: hover) {
+  .card-match-card:hover {
+    translate: 0 -0.6rem;
+  }
+}
+@media (max-width: 767px), (max-aspect-ratio: 1/1) {
+  .card-match {
+    --w: clamp(4rem, 19vw, 6rem);
+  }
 }
 }

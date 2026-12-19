@@ -96,7 +96,7 @@ export interface Totals {
 }
 
 export function computeTotals(records: GameRecord[]): Totals {
-  const byGame: Record<GameId, number> = { codebreakers: 0, cipher: 0, impostor: 0, resonance: 0 };
+  const byGame: Record<GameId, number> = { codebreakers: 0, cipher: 0, impostor: 0, resonance: 0, kitsune: 0 };
   let redWins = 0;
   let blueWins = 0;
   let assassinHits = 0;

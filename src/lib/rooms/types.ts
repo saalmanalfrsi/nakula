@@ -7,16 +7,19 @@
 import type { CipherSettings, CipherState, PublicCipher } from "@/lib/games/cipher/engine";
 import type { CbSettings, CbState, PublicCard } from "@/lib/games/codebreakers/engine";
 import type { ImpSettings, ImpState, PublicImp, SecretCard } from "@/lib/games/impostor/engine";
+import type { KitSettings } from "@/lib/games/kitsune/engine";
 import type { GameId } from "@/lib/games/registry";
 import type { PublicRes, ResSettings, ResState } from "@/lib/games/resonance/engine";
 import type { Team } from "@/lib/games/teams";
 import type { Lang } from "@/lib/copy";
+import type { KitPlay, KitView } from "./kitsune";
 
 export interface SettingsOf {
   codebreakers: CbSettings;
   cipher: CipherSettings;
   impostor: ImpSettings;
   resonance: ResSettings;
+  kitsune: KitSettings;
 }
 
 export interface RoomMember {
@@ -54,7 +57,8 @@ export type Play =
   | { game: "codebreakers"; state: CbState; marks: Record<string, number>; deadline: number | null }
   | { game: "cipher"; state: CipherState; draft: Guess }
   | { game: "impostor"; state: ImpState }
-  | { game: "resonance"; state: ResState };
+  | { game: "resonance"; state: ResState }
+  | KitPlay;
 
 export interface Room {
   code: string;
@@ -71,6 +75,8 @@ export interface Room {
   chatSeq: number;
   /** Words dealt lately, so rematches stay fresh. */
   recent: Record<string, string[]>;
+  /** Opened by a quick match: strangers sit together, so nobody writes and nobody leads. */
+  quick?: boolean;
 }
 
 /* ───────── What a phone receives ───────── */
@@ -118,7 +124,8 @@ export type PlayView =
       full: ResState | null;
       /** Only for the Seer whose turn it is. */
       target: number | null;
-    };
+    }
+  | KitView;
 
 export type ViewOf<G extends GameId> = Extract<PlayView, { game: G }>;
 
@@ -137,6 +144,8 @@ export interface RoomView {
   chat: ChatLine[];
   /** False while a word from this player would give a secret away. */
   canTalk: boolean;
+  /** A table found by quick match. */
+  quick: boolean;
 }
 
 /** What someone with the link sees before joining. */
@@ -166,7 +175,13 @@ export type PlayAction =
   | { type: "dial"; value: number }
   | { type: "lockDial"; value: number }
   | { type: "call"; side: "left" | "right" | null }
-  | { type: "next" };
+  | { type: "next" }
+  | { type: "card"; card: number; color?: string }
+  | { type: "draw" }
+  | { type: "keep" }
+  | { type: "bell" }
+  | { type: "catch" }
+  | { type: "nudge" };
 
 export type RoomOp =
   | { op: "here" }

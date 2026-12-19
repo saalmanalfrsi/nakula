@@ -1,5 +1,7 @@
 "use client";
 
+import { CardArt, SUIT } from "@/components/games/kitsune/cards";
+import type { Card } from "@/lib/games/kitsune/engine";
 import type { GameId } from "@/lib/games/registry";
 import { mulberry32 } from "@/lib/random";
 import { FAN } from "./fan";
@@ -17,6 +19,7 @@ const SKIES: Record<GameId, [string, string, string, string]> = {
   cipher: ["#0b142e", "#1a3470", "#3f6fb0", "#93c0da"],
   impostor: ["#1a0712", "#5a1530", "#b3323f", "#ee8f56"],
   resonance: ["#1b1236", "#5a3474", "#bb6885", "#f6bd88"],
+  kitsune: ["#140a26", "#40205a", "#a3445f", "#f3a86c"],
 };
 
 const GROUND: Record<GameId, [string, string, string]> = {
@@ -24,6 +27,7 @@ const GROUND: Record<GameId, [string, string, string]> = {
   cipher: ["#1b3163", "#101c40", "#090d1f"],
   impostor: ["#571a33", "#2c0d20", "#10050d"],
   resonance: ["#4b2c66", "#2a173f", "#100818"],
+  kitsune: ["#4a2147", "#29112c", "#100612"],
 };
 
 const DISPLAY = { fontFamily: "var(--font-display)" } as const;
@@ -250,11 +254,53 @@ function Resonance({ u }: { u: string }) {
   );
 }
 
+/** A hand of five held up, the Fox in front, under a string of lanterns in the four colors. */
+const HAND: Card[] = [
+  { id: 1, color: "red", face: 7 },
+  { id: 2, color: "gold", face: "skip" },
+  { id: 3, color: "green", face: 3 },
+  { id: 4, color: "blue", face: "turn" },
+  { id: 5, color: null, face: "plus4" },
+];
+
+function Kitsune() {
+  const lanterns = [
+    { x: 102, y: 178, c: SUIT.red, lag: 0 },
+    { x: 170, y: 198, c: SUIT.gold, lag: -1.6 },
+    { x: 230, y: 198, c: SUIT.green, lag: -3.1 },
+    { x: 298, y: 178, c: SUIT.blue, lag: -4.4 },
+  ];
+  return (
+    <>
+      <path d="M-10 118Q200 196 410 118" stroke="#2a1530" strokeWidth="3" fill="none" />
+      {lanterns.map((l) => (
+        <g key={l.x} className="art-swing" style={{ transformOrigin: `${l.x}px ${l.y - 60}px`, "--lag": `${l.lag}s` } as React.CSSProperties}>
+          <path d={`M${l.x} ${l.y - 46}V${l.y - 26}`} stroke="#2a1530" strokeWidth="2.5" />
+          <rect x={l.x - 14} y={l.y - 30} width="28" height="8" rx="2" fill="#2a1530" />
+          <ellipse cx={l.x} cy={l.y + 6} rx="26" ry="33" fill={l.c.lac} />
+          <path d={`M${l.x - 23} ${l.y - 8}Q${l.x} ${l.y - 13} ${l.x + 23} ${l.y - 8}M${l.x - 26} ${l.y + 6}Q${l.x} ${l.y + 1} ${l.x + 26} ${l.y + 6}M${l.x - 23} ${l.y + 20}Q${l.x} ${l.y + 15} ${l.x + 23} ${l.y + 20}`} stroke={l.c.deep} strokeOpacity=".55" strokeWidth="1.6" fill="none" />
+          <rect x={l.x - 14} y={l.y + 38} width="28" height="7" rx="2" fill="#2a1530" />
+          <path d={`M${l.x} ${l.y + 45}V${l.y + 60}`} stroke={l.c.deep} strokeWidth="2" />
+        </g>
+      ))}
+      <ellipse cx="200" cy="560" rx="140" ry="14" fill="#0b0412" opacity=".55" />
+      {HAND.map((card, i) => (
+        <g key={card.id} className="art-nod" style={{ "--lag": `${-i * 0.9}s` } as React.CSSProperties}>
+          <g transform={`translate(${64 + i * 40} ${334 + Math.abs(i - 2) * 14}) scale(1.12)`}>
+            <CardArt card={card} />
+          </g>
+        </g>
+      ))}
+    </>
+  );
+}
+
 const PAINTINGS: Record<GameId, (p: { u: string }) => React.ReactNode> = {
   codebreakers: Codebreakers,
   cipher: Cipher,
   impostor: Impostor,
   resonance: Resonance,
+  kitsune: Kitsune,
 };
 
 export function GameArt({ id, className = "h-full w-full" }: { id: GameId; className?: string }) {

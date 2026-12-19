@@ -17,6 +17,10 @@ export interface RoomStore {
   put(room: Room, from: number): Promise<boolean>;
   /** Calls back with every saved room until the signal aborts. */
   watch(code: string, onRoom: (room: Room) => void, signal: AbortSignal): Promise<void>;
+  /** A short note shared by every server, such as the table a quick match should join. */
+  note(name: string): Promise<string | null>;
+  /** Leaves a note that disappears by itself after some seconds. */
+  setNote(name: string, value: string, seconds: number): Promise<void>;
 }
 
 /* ───────── Redis ───────── */
@@ -60,6 +64,14 @@ class RedisStore implements RoomStore {
     return (await this.run<number>(["EVAL", PUT, 1, key(room.code), String(from), String(room.rev), JSON.stringify(room), KEEP])) === 1;
   }
 
+  note(name: string): Promise<string | null> {
+    return this.run<string | null>(["GET", `nakula:note:${name}`]);
+  }
+
+  async setNote(name: string, value: string, seconds: number): Promise<void> {
+    await this.run(["SET", `nakula:note:${name}`, value, "EX", Math.max(1, Math.ceil(seconds))]);
+  }
+
   async watch(code: string, onRoom: (room: Room) => void, signal: AbortSignal): Promise<void> {
     const channel = key(code);
     const prefix = `message,${channel},`;
@@ -90,6 +102,16 @@ class RedisStore implements RoomStore {
 class MemoryStore implements RoomStore {
   private rooms = new Map<string, { raw: string; rev: number; until: number }>();
   private watchers = new Map<string, Set<(raw: string) => void>>();
+  private notes = new Map<string, { value: string; until: number }>();
+
+  async note(name: string): Promise<string | null> {
+    const entry = this.notes.get(name);
+    return entry && entry.until >= Date.now() ? entry.value : null;
+  }
+
+  async setNote(name: string, value: string, seconds: number): Promise<void> {
+    this.notes.set(name, { value, until: Date.now() + seconds * 1000 });
+  }
 
   async get(code: string): Promise<Room | null> {
     const entry = this.rooms.get(code);

@@ -7,12 +7,14 @@ import { GameArt } from "@/components/art/GameArt";
 import { CipherSettingsFields } from "@/components/games/cipher/parts";
 import { CbSettingsFields } from "@/components/games/codebreakers/Lobby";
 import { ImpSettingsFields } from "@/components/games/impostor/parts";
+import { KitSettingsFields } from "@/components/games/kitsune/parts";
 import { ResSettingsFields } from "@/components/games/resonance/parts";
 import { useLater } from "@/components/game/useLater";
 import { PlateButton } from "@/components/ui/PlateButton";
 import type { CipherSettings } from "@/lib/games/cipher/engine";
 import type { CbSettings } from "@/lib/games/codebreakers/engine";
 import type { ImpSettings } from "@/lib/games/impostor/engine";
+import type { KitSettings } from "@/lib/games/kitsune/engine";
 import type { ResSettings } from "@/lib/games/resonance/engine";
 import { otherTeam, TEAMS } from "@/lib/games/teams";
 import { useGame, useGames } from "@/lib/games/useGames";
@@ -125,7 +127,7 @@ function Seat({ member, teams }: { member: RoomMember; teams: boolean }) {
 function Seats() {
   const t = useCopy(ROOM_COPY);
   const { view, amHost, send } = useRoomValue();
-  const teams = view.game !== "impostor";
+  const teams = view.game !== "impostor" && view.game !== "kitsune";
   // Team mates stand together, in the order they came in.
   const order = teams ? TEAMS.flatMap((team) => view.members.filter((m) => m.team === team)) : view.members;
   return (
@@ -189,6 +191,7 @@ function HostSettings() {
         <ImpSettingsFields settings={settings as ImpSettings} players={view.members.length} onChange={setSettings} remote />
       )}
       {view.game === "resonance" && "goal" in (settings as object) && <ResSettingsFields settings={settings as ResSettings} onChange={setSettings} />}
+      {view.game === "kitsune" && "seats" in (settings as object) && <KitSettingsFields settings={settings as KitSettings} onChange={setSettings} />}
     </section>
   );
 }

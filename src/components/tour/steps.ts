@@ -22,6 +22,7 @@ export const FINAL_STAGE: Record<GameId, string> = {
   cipher: "reveal",
   impostor: "discuss",
   resonance: "reveal",
+  kitsune: "table",
 };
 
 export const TOURS = defineCopy<Record<GameId, GameTour>>({
@@ -127,6 +128,14 @@ export const TOURS = defineCopy<Record<GameId, GameTour>>({
       rival: [{ target: "call", title: "Rival call", body: "The other team guesses left or right of the needle to steal a point." }],
       reveal: [{ target: "score", title: "Score", body: "Points go to the team. First to the goal wins." }],
     },
+    kitsune: {
+      table: [
+        { target: "pile", title: "The top card", body: "Match its color, number or sign. The ring around it shows the color in force and which way the turns go." },
+        { target: "hand", title: "Your cards", body: "Cards that fit stand taller on your turn. Tap one to play it." },
+        { target: "deck", title: "Nothing fits?", body: "Tap the deck to draw one. If it fits, you may play it at once." },
+        { target: "bell", title: "The bell", body: "Two cards left on your turn? Ring before you play. When someone else forgets, ring to catch them." },
+      ],
+    },
   },
   id: {
     codebreakers: {
@@ -229,6 +238,14 @@ export const TOURS = defineCopy<Record<GameId, GameTour>>({
       ],
       rival: [{ target: "call", title: "Tebakan lawan", body: "Tim lawan menebak kiri atau kanan jarum untuk mencuri poin." }],
       reveal: [{ target: "score", title: "Skor", body: "Poin masuk ke tim. Tim pertama yang mencapai target menang." }],
+    },
+    kitsune: {
+      table: [
+        { target: "pile", title: "Kartu teratas", body: "Cocokkan warna, angka, atau simbolnya. Lingkaran di sekelilingnya menunjukkan warna yang berlaku dan arah giliran." },
+        { target: "hand", title: "Kartumu", body: "Saat giliranmu, kartu yang cocok berdiri lebih tinggi. Ketuk untuk memainkannya." },
+        { target: "deck", title: "Tidak ada yang cocok?", body: "Ketuk tumpukan untuk mengambil satu. Kalau cocok, boleh langsung dimainkan." },
+        { target: "bell", title: "Lonceng", body: "Tinggal dua kartu saat giliranmu? Bunyikan sebelum bermain. Kalau ada yang lupa, bunyikan untuk menangkapnya." },
+      ],
     },
   },
 });

@@ -1,7 +1,7 @@
 /** Request handling for rooms: reading passes, saving without losing anyone's move, live updates. */
 
 import { cryptoRng } from "@/lib/random";
-import { applyOp, createRoom, joinRoom, newCode, type Moment, type Outcome } from "./room";
+import { applyOp, createRoom, joinQuick, joinRoom, newCode, startQuick, type Moment, type Outcome } from "./room";
 import { roomStore } from "./store";
 import type { Lang } from "@/lib/copy";
 import type { GameId } from "@/lib/games/registry";
@@ -35,6 +35,33 @@ export async function openRoom(input: { game: GameId; name: string; lang: Lang }
     const made = createRoom({ ...input, code: newCode(at.rng) }, at);
     if ("error" in made || !made.pass) return { error: "error" in made ? made.error : "busy" };
     if (await store.put(made.room, 0)) return { code: made.room.code, pass: passOf(made.pass) };
+  }
+  return { error: "busy" };
+}
+
+/**
+ * Finds a table for one player: the one another player opened a moment ago,
+ * if it still has a seat, or a new one that starts filling at once.
+ */
+export async function quickRoom(input: { game: GameId; name: string; lang: Lang }): Promise<{ code: string; pass: RoomPass } | { error: RoomError }> {
+  const store = roomStore();
+  if (!store) return { error: "gone" };
+  const note = `quick:${input.game}:${input.lang}`;
+  const open = await store.note(note).catch(() => null);
+  if (open) {
+    const joined = await change(open, (room, at) => joinQuick(room, input.name, at));
+    if (!("error" in joined) && joined.pass) return { code: open, pass: passOf(joined.pass) };
+  }
+  for (let i = 0; i < TRIES; i++) {
+    const at = moment();
+    const made = createRoom({ ...input, code: newCode(at.rng), quick: true }, at);
+    if ("error" in made || !made.pass) return { error: "error" in made ? made.error : "busy" };
+    const room = startQuick(made.room, at);
+    if (!(await store.put(room, 0))) continue;
+    // Others are sent here until the last seat is about to be taken.
+    const seated = room.play?.game === "kitsune" ? room.play.table.coming.at(-1)?.at : null;
+    if (seated) await store.setNote(note, room.code, (seated - at.now) / 1000 - 1).catch(() => {});
+    return { code: room.code, pass: passOf(made.pass) };
   }
   return { error: "busy" };
 }

@@ -17,12 +17,13 @@ const COPY = defineCopy({
 
 /** Where each lantern rests, as a share of the lake: wide screens, then tall ones. */
 const BERTHS: { wide: [number, number]; tall: [number, number] }[] = [
-  { wide: [0.11, 0.72], tall: [0.27, 0.4] },
-  { wide: [0.27, 0.89], tall: [0.73, 0.46] },
-  { wide: [0.42, 0.73], tall: [0.26, 0.6] },
-  { wide: [0.59, 0.9], tall: [0.74, 0.66] },
-  { wide: [0.74, 0.72], tall: [0.28, 0.79] },
-  { wide: [0.89, 0.88], tall: [0.73, 0.85] },
+  { wide: [0.09, 0.72], tall: [0.17, 0.42] },
+  { wide: [0.23, 0.89], tall: [0.5, 0.47] },
+  { wide: [0.37, 0.73], tall: [0.83, 0.42] },
+  { wide: [0.5, 0.9], tall: [0.17, 0.64] },
+  { wide: [0.63, 0.73], tall: [0.5, 0.66] },
+  { wide: [0.77, 0.89], tall: [0.83, 0.64] },
+  { wide: [0.91, 0.72], tall: [0.5, 0.85] },
 ];
 
 /**

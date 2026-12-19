@@ -103,7 +103,7 @@ export function ChatBar() {
     };
   }, [open]);
 
-  const title = last?.team ?? (view.game === "impostor" || view.play?.pub.phase.kind === "over" ? null : me.team);
+  const title = last?.team ?? (view.game === "impostor" || view.game === "kitsune" || view.play?.pub.phase.kind === "over" ? null : me.team);
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 px-2 pb-[max(env(safe-area-inset-bottom),0.5rem)] sm:px-4">

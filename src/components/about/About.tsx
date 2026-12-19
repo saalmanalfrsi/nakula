@@ -10,8 +10,8 @@ import { useCloseWhenHidden } from "@/lib/useCloseWhenHidden";
 const COPY = defineCopy({
   en: {
     title: "Made for playing together.",
-    idea: "NAKULA is four original games for friends in the same room. One phone goes from hand to hand, so nobody has to download anything or make an account.",
-    ideaRooms: "NAKULA is four original games. In the same room, one phone goes from hand to hand. Apart, everyone joins from their own. Nothing to download, no account to make.",
+    idea: "NAKULA is party games for friends in the same room. One phone goes from hand to hand, so nobody has to download anything or make an account.",
+    ideaRooms: "NAKULA is five party games. In the same room, one phone goes from hand to hand. Apart, everyone joins from their own. Nothing to download, no account to make.",
     secretTitle: "Your secrets",
     secret: "Words, codes and roles stay behind a curtain until the player named on the screen opens it. Try it.",
     open: "Open",
@@ -23,8 +23,8 @@ const COPY = defineCopy({
   },
   id: {
     title: "Buat main bareng.",
-    idea: "NAKULA berisi empat game orisinal untuk dimainkan bareng teman di ruangan yang sama. Satu HP dioper bergantian, jadi tidak ada yang perlu mengunduh apa pun atau membuat akun.",
-    ideaRooms: "NAKULA berisi empat game orisinal. Kalau lagi kumpul, cukup satu HP yang dioper bergantian. Kalau berjauhan, semua ikut dari HP masing-masing. Tidak perlu unduh apa pun atau bikin akun.",
+    idea: "NAKULA berisi game seru untuk dimainkan bareng teman di ruangan yang sama. Satu HP dioper bergantian, jadi tidak ada yang perlu mengunduh apa pun atau membuat akun.",
+    ideaRooms: "NAKULA berisi lima game seru. Kalau lagi kumpul, cukup satu HP yang dioper bergantian. Kalau berjauhan, semua ikut dari HP masing-masing. Tidak perlu unduh apa pun atau bikin akun.",
     secretTitle: "Rahasiamu",
     secret: "Kata, kode dan peran tetap di balik tirai sampai pemain yang namanya tertulis di layar membukanya. Coba saja.",
     open: "Buka",

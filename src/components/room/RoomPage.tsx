@@ -24,6 +24,7 @@ import { ROOM_COPY, RoomProvider, useRoomValue } from "./room";
 import { RoomCipher } from "./RoomCipher";
 import { RoomCodebreakers } from "./RoomCodebreakers";
 import { RoomImpostor } from "./RoomImpostor";
+import { RoomKitsune } from "./RoomKitsune";
 import { RoomLobby } from "./RoomLobby";
 import { RoomResonance } from "./RoomResonance";
 import { NameForm } from "./RoomSetup";
@@ -162,7 +163,7 @@ function tintOf(play: PlayView | null): Tint {
   if (!play) return "neutral";
   const { phase } = play.pub;
   if (phase.kind === "over") return phase.winner === "red" || phase.winner === "blue" ? phase.winner : "neutral";
-  if (play.game === "impostor") return "neutral";
+  if (play.game === "impostor" || play.game === "kitsune") return "neutral";
   const team = play.pub.currentTeam;
   return phase.kind === "intercept" || phase.kind === "rival" ? otherTeam(team) : team;
 }
@@ -238,6 +239,7 @@ function Inside({ code, lost }: { code: string; lost: boolean }) {
         {play?.game === "cipher" && <RoomCipher />}
         {play?.game === "impostor" && <RoomImpostor />}
         {play?.game === "resonance" && <RoomResonance />}
+        {play?.game === "kitsune" && <RoomKitsune />}
         {play && <FromTop key={stepOf(play)} />}
       </ScreenSwap>
 
@@ -264,7 +266,7 @@ function Inside({ code, lost }: { code: string; lost: boolean }) {
           <PlateButton variant="primary" className="flex-1" onClick={() => setLeaving(false)}>
             {t.stay}
           </PlateButton>
-          {amHost && play && (
+          {amHost && play && !view.quick && (
             <PlateButton
               variant="secondary"
               className="flex-1 whitespace-nowrap"

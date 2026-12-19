@@ -17,7 +17,8 @@ export type Outcome =
   | { code: "cb.complete"; winner: Team; agents: number; turns: number }
   | { code: "cipher"; reason: CipherReason; winner: Team | "draw" }
   | { code: "imp"; reason: ImpReason }
-  | { code: "res"; winner: Team; score: number; rival: number };
+  | { code: "res"; winner: Team; score: number; rival: number }
+  | { code: "kit"; winner: string };
 
 const OUTCOME = defineCopy({
   en: {
@@ -39,6 +40,7 @@ const OUTCOME = defineCopy({
       missed: "The Impostor was caught and missed the word.",
     } as Record<ImpReason, string>,
     res: (winner: string, score: number, rival: number) => `${winner} won ${score} to ${rival}.`,
+    kit: (winner: string) => `${winner} was the first to empty their hand.`,
   },
   id: {
     civilians: "Warga",
@@ -59,6 +61,7 @@ const OUTCOME = defineCopy({
       missed: "Impostor tertangkap dan salah menebak kata.",
     },
     res: (winner: string, score: number, rival: number) => `${winner} menang ${score} lawan ${rival}.`,
+    kit: (winner: string) => `${winner} yang pertama menghabiskan kartu.`,
   },
 });
 
@@ -108,5 +111,7 @@ export function outcomeText(outcome: Outcome, lang: Lang): string {
       return impReasonText(outcome.reason, lang);
     case "res":
       return o.res(team[outcome.winner], outcome.score, outcome.rival);
+    case "kit":
+      return o.kit(outcome.winner);
   }
 }

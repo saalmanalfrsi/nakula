@@ -5,7 +5,9 @@ import { currentSeer } from "@/lib/games/resonance/engine";
 import { otherTeam } from "@/lib/games/teams";
 import type { GameId } from "@/lib/games/registry";
 import { mulberry32 } from "@/lib/random";
-import { applyOp, createRoom, joinRoom, viewRoom } from "./room";
+import { botMove } from "@/lib/games/kitsune/bot";
+import { onTurn } from "@/lib/games/kitsune/engine";
+import { applyOp, createRoom, joinQuick, joinRoom, startQuick, viewRoom } from "./room";
 import { startProblem } from "./start";
 import { cleanCode, hostOf, STALL_AFTER, type Play, type PlayAction, type Room, type RoomOp, type ViewOf } from "./types";
 
@@ -318,5 +320,147 @@ describe("resonance in a room", () => {
       if (game().phase.kind === "over") return;
       expect(game().phase.kind).toBe("seer");
     }
+  });
+});
+
+describe("kitsune in a room", () => {
+  const kit = (room: Room) => {
+    if (room.play?.game !== "kitsune") throw new Error("not kitsune");
+    return room.play;
+  };
+  const nudge = (room: Room, id: string) => play(room, id, { type: "nudge" });
+  /** Lets the clock run to the moment the server asked for, then nudges it. */
+  const wait = (room: Room, id: string) => {
+    const wake = see(room, id, "kitsune").wake;
+    if (wake != null) clock = Math.max(clock, wake);
+    return nudge(room, id);
+  };
+  const SECRET = ['"bots"', '"coming"', '"plans"', '"left"', '"deck"', '"hands"', "token"];
+  /** A person on their own phone: what the view shows, and nothing else. */
+  const person = (room: Room, id: string): Room => {
+    const v = see(room, id, "kitsune");
+    const move = botMove({ me: id, hand: v.hand ?? [], drew: v.drew, table: v.pub }, rng);
+    if (move.type === "play") {
+      if (move.bell) room = play(room, id, { type: "bell" });
+      return play(room, id, { type: "card", card: move.card, color: move.color });
+    }
+    return play(room, id, { type: move.type });
+  };
+
+  it("fills empty seats one by one, deals, and keeps every hand and every stranger secret", () => {
+    let room = table("kitsune", ["Ayu", "Budi"]);
+    const [ayu, budi] = room.members;
+    room = op(room, ayu.id, { op: "start" });
+    expect(kit(room).state.phase.kind).toBe("seating");
+    expect(see(room, budi.id, "kitsune").size).toBe(4);
+    expect(see(room, budi.id, "kitsune").pub.players.map((p) => p.name)).toEqual(["Ayu", "Budi"]);
+    expect(nudge(room, ayu.id)).toBe(room);
+    for (const { player } of kit(room).table.coming) expect(wire(room, ayu.id)).not.toContain(`"${player.name}"`);
+
+    room = wait(room, ayu.id);
+    expect(see(room, ayu.id, "kitsune").pub.players).toHaveLength(3);
+    room = wait(room, budi.id);
+    room = wait(room, ayu.id);
+    const s = kit(room).state;
+    expect(s.phase.kind).toBe("play");
+    expect(s.players).toHaveLength(4);
+
+    for (const m of room.members) {
+      const v = see(room, m.id, "kitsune");
+      expect(v.hand?.map((c) => c.id).sort()).toEqual(s.hands[m.id].map((c) => c.id).sort());
+      expect(Object.values(v.pub.counts)).toEqual([7, 7, 7, 7]);
+      for (const word of SECRET) expect(wire(room, m.id)).not.toContain(word);
+      for (const p of s.players) if (p.id !== m.id) for (const c of s.hands[p.id]) expect(wire(room, m.id)).not.toContain(`{"id":${c.id},`);
+    }
+
+    // The strangers play when their moment comes; the two friends play from their phones.
+    const strangers = kit(room).table.bots;
+    expect(strangers).toHaveLength(2);
+    let seen = kit(room).state.n;
+    let theirs = 0;
+    for (let i = 0; i < 4000 && kit(room).state.phase.kind === "play"; i++) {
+      const turn = onTurn(kit(room).state)!.id;
+      room = room.members.some((m) => m.id === turn) ? person(room, turn) : wait(room, ayu.id);
+      for (const word of SECRET) expect(wire(room, budi.id)).not.toContain(word);
+      for (const e of kit(room).state.log.filter((e) => e.n > seen && strangers.includes(e.by))) {
+        // A stranger never lets the clock run out: they play or draw in their own time.
+        expect(e.kind).not.toBe("late");
+        if (e.kind === "play") theirs++;
+      }
+      seen = kit(room).state.n;
+    }
+    expect(theirs).toBeGreaterThan(0);
+    const over = see(room, ayu.id, "kitsune");
+    expect(over.pub.phase.kind).toBe("over");
+    expect(over.full).not.toBeNull();
+    expect(over.wake).toBeNull();
+  });
+
+  it("lets the clock play a turn nobody takes, sooner when the phone is gone", () => {
+    let room = table("kitsune", ["Ayu", "Budi"]);
+    room = op(room, room.members[0].id, { op: "settings", settings: { seats: 2, timer: 30 } });
+    room = op(room, room.members[0].id, { op: "start" });
+    room = wait(room, room.members[0].id);
+    const s = kit(room).state;
+    const turn = onTurn(s)!.id;
+    const other = room.members.find((m) => m.id !== turn)!.id;
+    expect(see(room, other, "kitsune").wake).toBe(s.turnAt + 30_000);
+    room = op(room, turn, { op: "away" });
+    const wake = see(room, other, "kitsune").wake!;
+    expect(wake).toBeLessThan(s.turnAt + 30_000);
+    clock = wake;
+    room = nudge(room, other);
+    expect(kit(room).state.hands[turn]).toHaveLength(8);
+    expect(onTurn(kit(room).state)!.id).toBe(other);
+  });
+
+  it("seats a friend who arrives while the table fills, and plays on for one who leaves", () => {
+    let room = table("kitsune", ["Ayu"]);
+    const ayu = room.members[0];
+    room = op(room, ayu.id, { op: "start" });
+    expect(kit(room).table.coming).toHaveLength(3);
+    room = ok(joinRoom(room, "Budi", at()));
+    const budi = room.members[1];
+    expect(kit(room).state.players.map((p) => p.name)).toEqual(["Ayu", "Budi"]);
+    expect(kit(room).table.coming).toHaveLength(2);
+    while (kit(room).state.phase.kind === "seating") room = wait(room, ayu.id);
+    expect(see(room, budi.id, "kitsune").hand).toHaveLength(7);
+    // Friends at one table talk to the whole table, whatever team the lobby gave them.
+    room = op(room, ayu.id, { op: "chat", text: "siap semua" });
+    expect(wire(room, budi.id)).toContain("siap semua");
+
+    const late = ok(joinRoom(room, "Citra", at()));
+    expect(see(late, late.members[2].id, "kitsune").hand).toBeNull();
+
+    room = op(room, budi.id, { op: "leave" });
+    expect(kit(room).table.bots).toContain(budi.id);
+    expect(kit(room).state.players.some((p) => p.id === budi.id)).toBe(true);
+    for (let i = 0; i < 4000 && kit(room).state.phase.kind === "play"; i++) {
+      room = onTurn(kit(room).state)!.id === ayu.id ? person(room, ayu.id) : wait(room, ayu.id);
+    }
+    expect(kit(room).state.phase.kind).toBe("over");
+
+    // Another game: the one who left does not sit down again.
+    room = op(room, ayu.id, { op: "start" });
+    const next = kit(room);
+    expect([...next.state.players, ...next.table.coming.map((c) => c.player)].some((p) => p.id === budi.id || p.name === "Budi")).toBe(false);
+  });
+
+  it("sits strangers together on a quick match and keeps them from writing", () => {
+    const made = createRoom({ code: "QKMT", game: "kitsune", name: "Ayu", lang: "en", quick: true }, at());
+    let room = startQuick(ok(made), at());
+    const ayu = room.members[0];
+    expect(kit(room).state.phase.kind).toBe("seating");
+    expect(viewRoom(room, ayu.id, clock)?.quick).toBe(true);
+    const joined = joinQuick(room, "Budi", at());
+    room = ok(joined);
+    expect(kit(room).state.players).toHaveLength(2);
+    for (const o of [{ op: "chat", text: "hi" }, { op: "start" }, { op: "lobby" }, { op: "kick", member: room.members[1].id }] as RoomOp[]) {
+      expect(applyOp(room, ayu.id, o, at())).toEqual({ error: "denied" });
+    }
+    expect(viewRoom(room, ayu.id, clock)?.canTalk).toBe(false);
+    while (kit(room).table.coming.length) room = wait(room, ayu.id);
+    expect(joinQuick(room, "Citra", at())).toEqual({ error: "full" });
+    expect(joinQuick(table("kitsune"), "Citra", at())).toEqual({ error: "full" });
   });
 });

@@ -38,7 +38,7 @@ function findMatches(): Matches {
   return found;
 }
 
-/** Four painted sliding doors, one per game. An unfinished game glows behind its door. */
+/** Painted sliding doors, one per game. An unfinished game shows a slip on its door. */
 function Doors() {
   const t = useCopy(COPY);
   const c = useCopy(COMMON);

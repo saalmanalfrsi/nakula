@@ -7,7 +7,7 @@ import { WORDMARK_PATH } from "@/components/brand/paths";
  */
 
 export const MAX_RINGS = 14;
-export const MAX_LAMPS = 6;
+export const MAX_LAMPS = 8;
 
 const VERTEX = "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}";
 
@@ -152,9 +152,9 @@ export function createWater(canvas: HTMLCanvasElement): Water | null {
     },
     draw(time, rings, lamps) {
       ringData.fill(0);
-      rings.forEach((r, i) => ringData.set([r.x, r.y, r.age, r.power], i * 4));
+      rings.slice(0, MAX_RINGS).forEach((r, i) => ringData.set([r.x, r.y, r.age, r.power], i * 4));
       lampData.fill(0);
-      lamps.forEach((l, i) => lampData.set([l.x, l.y, l.r], i * 3));
+      lamps.slice(0, MAX_LAMPS).forEach((l, i) => lampData.set([l.x, l.y, l.r], i * 3));
       gl.uniform1f(u.time, time);
       gl.uniform4fv(u.rings, ringData);
       gl.uniform3fv(u.lamps, lampData);

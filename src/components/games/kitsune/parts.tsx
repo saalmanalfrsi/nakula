@@ -1,0 +1,163 @@
+"use client";
+
+import { Field, Segmented, Toggle } from "@/components/ui/controls";
+import { SEATS, TURN_CLOCKS, type KitSettings } from "@/lib/games/kitsune/engine";
+import type { KitEvent } from "@/lib/games/kitsune/engine";
+import { defineCopy, useCopy } from "@/lib/i18n";
+import { recordGame } from "@/lib/stats";
+import type { KitView } from "@/lib/rooms/kitsune";
+
+/** Mask drawings worn at the table, by the number each player was given. */
+export const TABLE_MASKS = ["nk-kitsune", "nk-okame", "nk-hyottoko", "nk-mask", "nk-okina"];
+
+export const maskId = (mask: number) => TABLE_MASKS[mask % TABLE_MASKS.length];
+
+export const PLAY_COPY = defineCopy({
+  en: {
+    seats: "Seats at the table",
+    seatsHint: "Empty seats are filled with other players.",
+    turnClock: "Seconds per turn",
+    stack: "Stack +2 and +4",
+    looking: "Finding players",
+    seated: "Everyone is here",
+    yourTurn: "Your turn",
+    turnOf: (name: string) => `${name}'s turn`,
+    draw: "Draw",
+    take: (n: number) => `Draw ${n}`,
+    keep: "Keep it",
+    pick: "Pick the next color",
+    cancel: "Cancel",
+    ring: "Ring",
+    catchThem: (name: string) => `Catch ${name}`,
+    watching: "You join at the next game. For now, watch the table.",
+    you: "You",
+    won: "You emptied your hand first",
+    wonBy: (name: string) => `${name} emptied their hand first`,
+    winner: (name: string) => `${name} wins`,
+    youWin: "You win",
+    points: (n: number) => `${n} points`,
+    again: "Find another table",
+    leave: "Leave",
+    ev: {
+      draw: (who: string, me: boolean, n: number) => (me ? `You draw ${n}` : `${who} draws ${n}`),
+      take: (who: string, me: boolean, n: number) => (me ? `You draw ${n}` : `${who} draws ${n}`),
+      keep: (who: string, me: boolean) => (me ? "You keep the card" : `${who} keeps the card`),
+      skipped: (who: string, me: boolean) => (me ? "You are skipped" : `${who} is skipped`),
+      bell: (who: string, me: boolean) => (me ? "You ring the bell" : `${who} rings the bell`),
+      caught: (who: string, target: string) => `${who} caught ${target}`,
+      late: (who: string, me: boolean) => (me ? "Your time ran out" : `${who} ran out of time`),
+      sit: (who: string) => `${who} sat down`,
+      stand: (who: string) => `${who} left`,
+      turned: "The order turns around",
+    },
+  },
+  id: {
+    seats: "Kursi di meja",
+    seatsHint: "Kursi kosong diisi pemain lain.",
+    turnClock: "Detik per giliran",
+    stack: "Tumpuk +2 dan +4",
+    looking: "Mencari pemain",
+    seated: "Semua sudah duduk",
+    yourTurn: "Giliranmu",
+    turnOf: (name: string) => `Giliran ${name}`,
+    draw: "Ambil",
+    take: (n: number) => `Ambil ${n}`,
+    keep: "Simpan",
+    pick: "Pilih warna berikutnya",
+    cancel: "Batal",
+    ring: "Bunyikan",
+    catchThem: (name: string) => `Tangkap ${name}`,
+    watching: "Kamu ikut di permainan berikutnya. Sementara ini, tonton dulu.",
+    you: "Kamu",
+    won: "Kamu menghabiskan kartu duluan",
+    wonBy: (name: string) => `${name} menghabiskan kartu duluan`,
+    winner: (name: string) => `${name} menang`,
+    youWin: "Kamu menang",
+    points: (n: number) => `${n} poin`,
+    again: "Cari meja lagi",
+    leave: "Keluar",
+    ev: {
+      draw: (who: string, me: boolean, n: number) => (me ? `Kamu ambil ${n}` : `${who} ambil ${n}`),
+      take: (who: string, me: boolean, n: number) => (me ? `Kamu ambil ${n}` : `${who} ambil ${n}`),
+      keep: (who: string, me: boolean) => (me ? "Kamu simpan kartunya" : `${who} simpan kartunya`),
+      skipped: (who: string, me: boolean) => (me ? "Giliranmu dilewati" : `${who} dilewati`),
+      bell: (who: string, me: boolean) => (me ? "Kamu bunyikan lonceng" : `${who} bunyikan lonceng`),
+      caught: (who: string, target: string) => `${who} menangkap ${target}`,
+      late: (who: string, me: boolean) => (me ? "Waktumu habis" : `Waktu ${who} habis`),
+      sit: (who: string) => `${who} masuk`,
+      stand: (who: string) => `${who} keluar`,
+      turned: "Arah giliran berbalik",
+    },
+  },
+});
+
+export function KitSettingsFields({ settings, onChange }: { settings: KitSettings; onChange: (next: KitSettings) => void }) {
+  const t = useCopy(PLAY_COPY);
+  return (
+    <>
+      <Field label={t.seats} hint={t.seatsHint}>
+        <Segmented label={t.seats} value={settings.seats} onChange={(v) => onChange({ ...settings, seats: v })} options={SEATS.map((n) => ({ value: n, label: String(n) }))} />
+      </Field>
+      <Field label={t.turnClock}>
+        <Segmented
+          label={t.turnClock}
+          value={settings.timer}
+          onChange={(v) => onChange({ ...settings, timer: v })}
+          options={TURN_CLOCKS.map((n) => ({ value: n, label: String(n) }))}
+        />
+      </Field>
+      <Toggle checked={settings.stack} onChange={(v) => onChange({ ...settings, stack: v })} label={t.stack} />
+    </>
+  );
+}
+
+/** One line about something that just happened at the table. */
+export function useEventLine(): (e: KitEvent, nameOf: (id: string) => string, me: string) => string | null {
+  const t = useCopy(PLAY_COPY);
+  return (e, nameOf, me) => {
+    const who = e.by === me ? t.you : nameOf(e.by);
+    const mine = e.by === me;
+    switch (e.kind) {
+      case "draw":
+        return t.ev.draw(who, mine, e.count);
+      case "take":
+        return t.ev.take(who, mine, e.count);
+      case "keep":
+        return t.ev.keep(who, mine);
+      case "skipped":
+        return t.ev.skipped(who, mine);
+      case "bell":
+        return t.ev.bell(who, mine);
+      case "caught":
+        return t.ev.caught(who, e.target === me ? t.you : nameOf(e.target));
+      case "late":
+        return t.ev.late(who, mine);
+      case "sit":
+        return t.ev.sit(who);
+      case "stand":
+        return t.ev.stand(who);
+      case "play":
+        return e.card.face === "turn" ? t.ev.turned : null;
+    }
+  };
+}
+
+/** Saves a finished game on this device. Counted once, however often it is called. */
+export function recordKitsune(play: KitView): void {
+  const { pub } = play;
+  if (pub.phase.kind !== "over") return;
+  const { winner, at } = pub.phase;
+  const name = pub.players.find((p) => p.id === winner)?.name ?? "";
+  recordGame({
+    id: pub.id,
+    game: "kitsune",
+    at,
+    durationSec: Math.round((at - pub.startedAt) / 1000),
+    winnerLabel: name,
+    winnerTeam: null,
+    outcome: { code: "kit", winner: name },
+    players: pub.players.map((p) => p.name),
+    winners: [name],
+    summary: `${name} was the first to empty their hand.`,
+  });
+}

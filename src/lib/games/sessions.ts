@@ -7,6 +7,8 @@ const SESSION_KEYS: Record<GameId, string> = {
   cipher: "cipher:session",
   impostor: "imp:session",
   resonance: "res:session",
+  // Played in rooms only, so nothing is ever left on one phone.
+  kitsune: "kit:session",
 };
 
 export interface SavedMatch {

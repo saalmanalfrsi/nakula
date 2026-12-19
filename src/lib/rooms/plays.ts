@@ -44,7 +44,9 @@ import { otherTeam, type Team } from "@/lib/games/teams";
 import { SIGILS_BY_LANG, WORD_DECKS_BY_LANG } from "@/lib/games/words";
 import type { GameId } from "@/lib/games/registry";
 import { pick, type Rng } from "@/lib/random";
-import type { Guess, Play, PlayAction, PlayView, Room, SettingsOf } from "./types";
+import { DEFAULT_KIT_SETTINGS, SEATS, TURN_CLOCKS, type KitSettings } from "@/lib/games/kitsune/engine";
+import { moveKitsune, seatKitsune, viewKitsune } from "./kitsune";
+import type { Guess, Play, PlayAction, PlayView, Room, RoomMember, SettingsOf } from "./types";
 
 /** Cards dealt per Resonance match. */
 const DECK_SIZE = 30;
@@ -86,6 +88,12 @@ export function cleanSettings(game: GameId, raw: unknown): SettingsOf[GameId] {
         goal: oneOf(v.goal, [7, 10, 15], DEFAULT_RES_SETTINGS.goal),
         rivalCall: oneOf(v.rivalCall, [true, false], DEFAULT_RES_SETTINGS.rivalCall),
       } satisfies ResSettings;
+    case "kitsune":
+      return {
+        seats: oneOf(v.seats, SEATS, DEFAULT_KIT_SETTINGS.seats),
+        timer: oneOf(v.timer, TURN_CLOCKS, DEFAULT_KIT_SETTINGS.timer),
+        stack: oneOf(v.stack, [true, false], DEFAULT_KIT_SETTINGS.stack),
+      } satisfies KitSettings;
   }
 }
 
@@ -139,6 +147,8 @@ export function deal(room: Room, rng: Rng, now: number): Dealt {
       const state = createResonance({ players: seats, settings: room.settings as ResSettings, spectra, rng, now });
       return { play: { game: "resonance", state: resReducer(state, { type: "openSeer" }) }, recent };
     }
+    case "kitsune":
+      return { play: seatKitsune(room, rng, now), recent };
   }
 }
 
@@ -159,6 +169,8 @@ export interface Mover {
   host: boolean;
   now: number;
   rng: Rng;
+  /** Everyone in the room, to know whose phone is gone. */
+  members: RoomMember[];
 }
 
 /** Who is on which side. Players who joined late only watch. */
@@ -177,6 +189,8 @@ export function act(play: Play, by: Mover, a: PlayAction): Play | null {
       return moveImp(play, by, a);
     case "resonance":
       return moveRes(play, by, a);
+    case "kitsune":
+      return moveKitsune(play, by, a);
   }
 }
 
@@ -370,12 +384,16 @@ export function skip(play: Play, { now, rng }: Mover): Play | null {
       if (kind === "rival") return { ...play, state: resReducer(state, { type: "rivalCall", call: null }) };
       return null;
     }
+    case "kitsune":
+      // Its own clock moves every turn on.
+      return null;
   }
 }
 
 /** Names the current step. It changes exactly when everyone has to look at something new. */
 export function stepOf(play: Play | null): string {
   if (!play) return "lobby";
+  if (play.game === "kitsune") return [play.game, play.state.id, play.state.phase.kind, play.state.n].join(":");
   const { state } = play;
   const turn = "turn" in state ? state.turn : state.round;
   const at = "index" in state.phase ? state.phase.index : "";
@@ -385,7 +403,7 @@ export function stepOf(play: Play | null): string {
 
 /* ───────── What each phone may see ───────── */
 
-export function viewOf(play: Play, me: string): PlayView {
+export function viewOf(play: Play, me: string, members: RoomMember[] = []): PlayView {
   const over = play.state.phase.kind === "over";
   switch (play.game) {
     case "codebreakers": {
@@ -440,6 +458,8 @@ export function viewOf(play: Play, me: string): PlayView {
       const seer = currentSeer(state).id === me;
       return { game: "resonance", pub: rest, full: over ? { ...state, spectra: undefined, deck: [] } : null, target: seer && !over ? state.target : null };
     }
+    case "kitsune":
+      return viewKitsune(play, me, members);
   }
 }
 
@@ -454,6 +474,7 @@ export function mayTalk(play: Play | null, me: string): boolean {
     case "resonance":
       return play.state.phase.kind === "reveal" || currentSeer(play.state).id !== me;
     case "impostor":
+    case "kitsune":
       return true;
   }
 }

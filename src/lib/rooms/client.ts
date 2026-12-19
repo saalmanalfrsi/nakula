@@ -78,6 +78,8 @@ async function enter(request: Promise<Reply<Entered>>, name: string): Promise<Re
 }
 
 export const openRoom = (game: GameId, name: string, lang: Lang) => enter(post<Entered>("/api/rooms", { game, name, lang }), name);
+/** A seat at a table with whoever is looking for one right now. */
+export const quickMatch = (game: GameId, name: string, lang: Lang) => enter(post<Entered>("/api/rooms", { game, name, lang, quick: true }), name);
 export const joinRoom = (code: string, name: string) => enter(post<Entered>(url(code), { op: "join", name }), name);
 export const peekRoom = (code: string) => ask<RoomPeek>(url(code));
 
