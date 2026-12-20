@@ -163,7 +163,8 @@ function tintOf(play: PlayView | null): Tint {
   if (!play) return "neutral";
   const { phase } = play.pub;
   if (phase.kind === "over") return phase.winner === "red" || phase.winner === "blue" ? phase.winner : "neutral";
-  if (play.game === "impostor" || play.game === "kitsune") return "neutral";
+  if (play.game === "kitsune") return phase.kind === "play" ? play.pub.color : "neutral";
+  if (play.game === "impostor") return "neutral";
   const team = play.pub.currentTeam;
   return phase.kind === "intercept" || phase.kind === "rival" ? otherTeam(team) : team;
 }

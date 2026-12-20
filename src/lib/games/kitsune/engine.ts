@@ -2,9 +2,11 @@
  * KITSUNE game engine: a shedding card game for two to eight players.
  *
  * Match the top card by color or by face. Skip, Turn and +2 bend the turn
- * order, the Fox changes the color and the Fox +4 also makes the next player
- * draw. Whoever empties their hand first wins. Ring the bell as you play your
- * second to last card, or anyone may catch you and you draw two.
+ * order, Switch trades hands with a player of your choice and Fireworks makes
+ * everyone else draw one. The Fox changes the color and the Fox +4 also makes
+ * the next player draw. Whoever empties their hand first wins. Ring the bell
+ * as you play your second to last card, or anyone may catch you and you draw
+ * two.
  *
  * Secrets: every hand, the draw pile and which card the player on turn just
  * drew. Phones only ever receive `publicKit` plus their own hand.
@@ -15,7 +17,7 @@ import { shuffle, uid, type Rng } from "@/lib/random";
 export const COLORS = ["red", "gold", "green", "blue"] as const;
 export type Color = (typeof COLORS)[number];
 
-export type Action = "skip" | "turn" | "plus2";
+export type Action = "skip" | "turn" | "plus2" | "switch" | "fireworks";
 export type Wild = "wild" | "plus4";
 export type Face = number | Action | Wild;
 
@@ -60,6 +62,8 @@ export type KitEvent = { n: number; by: string } & (
   | { kind: "skipped" }
   | { kind: "bell" }
   | { kind: "caught"; target: string }
+  | { kind: "swap"; target: string }
+  | { kind: "fireworks" }
   | { kind: "late" }
   | { kind: "sit" }
   | { kind: "stand" }
@@ -105,7 +109,7 @@ export function isWild(card: Card): boolean {
   return card.face === "wild" || card.face === "plus4";
 }
 
-/** 108 cards: per color one 0, two of 1 to 9 and two of each action; four of each Fox. */
+/** 116 cards: per color one 0, two of 1 to 9, two each of Skip, Turn and +2, one Switch and one Fireworks; four of each Fox. */
 export function buildDeck(): Card[] {
   const cards: Card[] = [];
   const add = (color: Color | null, face: Face) => cards.push({ id: cards.length, color, face });
@@ -117,6 +121,8 @@ export function buildDeck(): Card[] {
       add(color, "turn");
       add(color, "plus2");
     }
+    add(color, "switch");
+    add(color, "fireworks");
   }
   for (let k = 0; k < 4; k++) {
     add(null, "wild");
@@ -135,7 +141,7 @@ export const handPoints = (hand: Card[]) => hand.reduce((sum, c) => sum + cardPo
 
 /** Sorted the way people hold them: by color, then by face. Foxes go last. */
 export function sortHand(hand: Card[]): Card[] {
-  const rank = (c: Card) => (c.color ? COLORS.indexOf(c.color) : 4) * 100 + (typeof c.face === "number" ? c.face : { skip: 10, turn: 11, plus2: 12, wild: 13, plus4: 14 }[c.face]);
+  const rank = (c: Card) => (c.color ? COLORS.indexOf(c.color) : 4) * 100 + (typeof c.face === "number" ? c.face : { skip: 10, turn: 11, plus2: 12, switch: 13, fireworks: 14, wild: 15, plus4: 16 }[c.face]);
   return [...hand].sort((a, b) => rank(a) - rank(b) || a.id - b.id);
 }
 
@@ -238,7 +244,7 @@ export function playable(state: KitState, id: string): Card[] {
 /* ───────── Moves ───────── */
 
 export type KitAction =
-  | { type: "play"; by: string; card: number; color?: Color; now: number; rng: Rng }
+  | { type: "play"; by: string; card: number; color?: Color; target?: string; now: number; rng: Rng }
   | { type: "draw"; by: string; now: number; rng: Rng }
   | { type: "keep"; by: string; now: number }
   | { type: "bell"; by: string }
@@ -289,9 +295,12 @@ function play(state: KitState, a: Extract<KitAction, { type: "play" }>): KitStat
   const card = hand.find((c) => c.id === a.card);
   if (!card || !canPlay(tableTop(state), hand, card, state.drew)) return state;
   if (isWild(card) && !COLORS.includes(a.color as Color)) return state;
+  const left = hand.filter((c) => c.id !== card.id);
+  // A Switch names who to trade with, unless it is the last card or only one other player is left.
+  const target = card.face === "switch" && left.length ? switchTarget(state, a.by, a.target) : null;
+  if (card.face === "switch" && left.length && !target) return state;
 
   const color = card.color ?? (a.color as Color);
-  const left = hand.filter((c) => c.id !== card.id);
   let next: KitState = {
     ...closeOpen(state, a.by),
     hands: { ...state.hands, [a.by]: left },
@@ -328,9 +337,26 @@ function play(state: KitState, a: Extract<KitAction, { type: "play" }>): KitStat
         a.now,
       );
     }
+    case "switch": {
+      // Both players start the new hand fresh: neither can be caught for a card count they did not choose.
+      const hands = { ...next.hands, [a.by]: next.hands[target!] ?? [], [target!]: left };
+      return pass(record({ ...next, hands, open: null }, [{ kind: "swap", by: a.by, target: target! }]), 1, a.now);
+    }
+    case "fireworks": {
+      let lit = next;
+      for (let step = 1; step < count; step++) lit = drawCards(lit, next.players[seatAfter(next, step)].id, 1, a.rng).state;
+      return pass(record(lit, [{ kind: "fireworks", by: a.by }]), 1, a.now);
+    }
     default:
       return pass(next, 1, a.now);
   }
+}
+
+/** Who a Switch trades with: the one named, or the only other player there is. */
+function switchTarget(state: KitState, by: string, named: string | undefined): string | null {
+  const others = state.players.filter((p) => p.id !== by);
+  if (named != null) return others.some((p) => p.id === named) ? named : null;
+  return others.length === 1 ? others[0].id : null;
 }
 
 function skipNext(state: KitState, now: number): KitState {

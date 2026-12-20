@@ -29,6 +29,8 @@ export const PLAY_COPY = defineCopy({
     cancel: "Cancel",
     ring: "Ring",
     catchThem: (name: string) => `Catch ${name}`,
+    swapWith: "Swap hands with",
+    cards: (n: number) => (n === 1 ? "1 card" : `${n} cards`),
     watching: "You join at the next game. For now, watch the table.",
     you: "You",
     won: "You emptied your hand first",
@@ -49,6 +51,8 @@ export const PLAY_COPY = defineCopy({
       sit: (who: string) => `${who} sat down`,
       stand: (who: string) => `${who} left`,
       turned: "The order turns around",
+      swap: (who: string, me: boolean, target: string) => (me ? `You swap hands with ${target}` : `${who} swaps hands with ${target}`),
+      fireworks: (who: string, me: boolean) => (me ? "Fireworks! Everyone else draws one" : `Fireworks from ${who}! Everyone else draws one`),
     },
   },
   id: {
@@ -67,6 +71,8 @@ export const PLAY_COPY = defineCopy({
     cancel: "Batal",
     ring: "Bunyikan",
     catchThem: (name: string) => `Tangkap ${name}`,
+    swapWith: "Tukar kartu dengan",
+    cards: (n: number) => `${n} kartu`,
     watching: "Kamu ikut di permainan berikutnya. Sementara ini, tonton dulu.",
     you: "Kamu",
     won: "Kamu menghabiskan kartu duluan",
@@ -87,6 +93,8 @@ export const PLAY_COPY = defineCopy({
       sit: (who: string) => `${who} masuk`,
       stand: (who: string) => `${who} keluar`,
       turned: "Arah giliran berbalik",
+      swap: (who: string, _me: boolean, target: string) => `${who} tukar kartu dengan ${target}`,
+      fireworks: (who: string, me: boolean) => (me ? "Kembang api! Yang lain ambil satu" : `Kembang api dari ${who}! Yang lain ambil satu`),
     },
   },
 });
@@ -130,6 +138,10 @@ export function useEventLine(): (e: KitEvent, nameOf: (id: string) => string, me
         return t.ev.bell(who, mine);
       case "caught":
         return t.ev.caught(who, e.target === me ? t.you : nameOf(e.target));
+      case "swap":
+        return t.ev.swap(who, mine, e.target === me ? t.you.toLowerCase() : nameOf(e.target));
+      case "fireworks":
+        return t.ev.fireworks(who, mine);
       case "late":
         return t.ev.late(who, mine);
       case "sit":

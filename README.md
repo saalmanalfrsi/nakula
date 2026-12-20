@@ -12,7 +12,7 @@ Live site: https://nakula.vercel.app
 | 02 | **Cipher** | 4 to 12 | Each team hides four sigil words. Encoders give clues for a secret code while rivals try to intercept. |
 | 03 | **The Impostor** | 3 to 12 | Everyone shares a secret word except the impostor. Give clues, debate and vote. |
 | 04 | **Resonance** | 4 to 12 | A Seer sees a hidden target on a scale between two ideas. The team turns a dial to find it. |
-| 05 | **Kitsune** | 2 to 8 | A shedding card game on lacquer cards: match the top card, bend the turn order, ring the bell on your last card. |
+| 05 | **Kitsune** | 2 to 8 | A shedding card game on lacquer cards: match the top card, bend the turn order, trade hands with Switch, set off Fireworks, ring the bell on your last card. |
 
 The first four ask how you are playing: on one phone, or each on your own. Kitsune is played on everyone's own phone only.
 

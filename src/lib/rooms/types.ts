@@ -176,7 +176,7 @@ export type PlayAction =
   | { type: "lockDial"; value: number }
   | { type: "call"; side: "left" | "right" | null }
   | { type: "next" }
-  | { type: "card"; card: number; color?: string }
+  | { type: "card"; card: number; color?: string; target?: string }
   | { type: "draw" }
   | { type: "keep" }
   | { type: "bell" }

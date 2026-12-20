@@ -7,6 +7,7 @@ import {
   dealKitsune,
   DEFAULT_KIT_SETTINGS,
   handPoints,
+  topCard,
   kitReducer,
   onTurn,
   openTable,
@@ -47,11 +48,13 @@ function rig(state: KitState, hands: Card[][], top: Card, turn = 0): KitState {
 const total = (s: KitState) => s.deck.length + s.pile.length + Object.values(s.hands).reduce((n, h) => n + h.length, 0);
 
 describe("kitsune cards", () => {
-  it("has 108 cards: 25 per color and eight Foxes", () => {
+  it("has 116 cards: 27 per color and eight Foxes", () => {
     const deck = buildDeck();
-    expect(deck).toHaveLength(108);
-    expect(new Set(deck.map((c) => c.id)).size).toBe(108);
-    for (const color of ["red", "gold", "green", "blue"] as const) expect(deck.filter((c) => c.color === color)).toHaveLength(25);
+    expect(deck).toHaveLength(116);
+    expect(new Set(deck.map((c) => c.id)).size).toBe(116);
+    for (const color of ["red", "gold", "green", "blue"] as const) expect(deck.filter((c) => c.color === color)).toHaveLength(27);
+    expect(deck.filter((c) => c.face === "switch")).toHaveLength(4);
+    expect(deck.filter((c) => c.face === "fireworks")).toHaveLength(4);
     expect(deck.filter((c) => c.face === "wild")).toHaveLength(4);
     expect(deck.filter((c) => c.face === "plus4")).toHaveLength(4);
     expect(deck.filter((c) => c.face === 0)).toHaveLength(4);
@@ -63,7 +66,7 @@ describe("kitsune cards", () => {
     for (const p of s.players) expect(s.hands[p.id]).toHaveLength(7);
     expect(typeof s.pile[0].face).toBe("number");
     expect(s.color).toBe(s.pile[0].color);
-    expect(total(s)).toBe(108);
+    expect(total(s)).toBe(116);
   });
 
   it("matches by color or face, and keeps the Fox +4 for when the color is gone", () => {
@@ -100,6 +103,47 @@ describe("kitsune turns", () => {
     s = kitReducer(s, { type: "play", by: "p0", card: s.hands.p0[1].id, now: 1, rng });
     expect(s.hands.p1).toHaveLength(before + 2);
     expect(s.turn).toBe(2);
+  });
+
+  it("trades whole hands with the player a Switch names", () => {
+    const base = dealt(4);
+    const mine = [card("red", 1), card("blue", 4), card("red", "switch")];
+    const theirs = [card("gold", 2)];
+    let s = rig(base, [mine, [card("green", 1), card("green", 2)], theirs], card("red", 3));
+    // A Switch with more cards left needs someone to trade with.
+    expect(kitReducer(s, { type: "play", by: "p0", card: mine[2].id, now: 1, rng })).toBe(s);
+    expect(kitReducer(s, { type: "play", by: "p0", card: mine[2].id, target: "p0", now: 1, rng })).toBe(s);
+    expect(kitReducer(s, { type: "play", by: "p0", card: mine[2].id, target: "nobody", now: 1, rng })).toBe(s);
+    s = kitReducer(s, { type: "play", by: "p0", card: mine[2].id, target: "p2", now: 1, rng });
+    expect(s.hands.p0).toEqual(theirs);
+    expect(s.hands.p2.map((c) => c.id)).toEqual([mine[0].id, mine[1].id]);
+    expect(s.turn).toBe(1);
+    expect(s.log.at(-1)).toMatchObject({ kind: "swap", by: "p0", target: "p2" });
+    expect(topCard(s)?.face).toBe("switch");
+    // Matched by face like any other sign.
+    expect(canPlay(tableTop(s), [], card("blue", "switch"), null)).toBe(true);
+  });
+
+  it("trades with the only other player without asking, and wins outright as the last card", () => {
+    let s = rig(dealt(2), [[card("red", 1), card("red", "switch")], [card("blue", 1), card("blue", 2), card("blue", 3)]], card("red", 3));
+    s = kitReducer(s, { type: "play", by: "p0", card: s.hands.p0[1].id, now: 1, rng });
+    expect(s.hands.p0).toHaveLength(3);
+    expect(s.hands.p1).toHaveLength(1);
+    // Down to one card through a trade: nobody can catch either of them for it.
+    expect(s.open).toBeNull();
+
+    const last = rig(dealt(3), [[card("red", "switch")]], card("red", 3));
+    const won = kitReducer(last, { type: "play", by: "p0", card: last.hands.p0[0].id, now: 1, rng });
+    expect(won.phase).toEqual({ kind: "over", winner: "p0", at: 1 });
+  });
+
+  it("makes everyone else draw one with Fireworks", () => {
+    let s = rig(dealt(4), [[card("red", 1), card("red", "fireworks")]], card("red", 3));
+    const before = s.players.map((p) => s.hands[p.id].length);
+    s = kitReducer(s, { type: "play", by: "p0", card: s.hands.p0[1].id, now: 1, rng });
+    expect(s.players.map((p) => s.hands[p.id].length)).toEqual([before[0] - 1, before[1] + 1, before[2] + 1, before[3] + 1]);
+    expect(s.turn).toBe(1);
+    expect(s.log.at(-1)).toMatchObject({ kind: "fireworks", by: "p0" });
   });
 
   it("turning around with two players works like a skip", () => {
@@ -235,6 +279,15 @@ describe("kitsune seats played by the table", () => {
     expect(named).toMatchObject({ type: "play", color: "blue" });
   });
 
+  it("trades with whoever holds the fewest cards, and never into a bigger hand", () => {
+    const base = dealt(4);
+    const good = rig(base, [[card("red", 1), card("blue", 2), card("blue", 5), card("green", 7), card("red", "switch")], [card("gold", 1), card("gold", 2), card("gold", 4)], [card("gold", 3)], [card("gold", 5), card("gold", 6)]], card("red", 3));
+    expect(botMove(sightOf(good, "p0"), mulberry32(3))).toMatchObject({ type: "play", card: good.hands.p0[4].id, target: "p2" });
+    // Only a Switch fits, but every other hand is bigger: it draws instead.
+    const bad = rig(base, [[card("blue", 2), card("red", "switch")], [card("gold", 1), card("gold", 2), card("gold", 4)], [card("gold", 3), card("gold", 7)], [card("gold", 5), card("gold", 6)]], card("red", 3));
+    for (let seed = 1; seed < 20; seed++) expect(botMove(sightOf(bad, "p0"), mulberry32(seed))).toEqual({ type: "draw" });
+  });
+
   it("finishes hundreds of games without an illegal move or a lost card", () => {
     for (let game = 0; game < 300; game++) {
       const r = mulberry32(1000 + game);
@@ -253,15 +306,15 @@ describe("kitsune seats played by the table", () => {
         if (move.type === "play") {
           expect(legalFor(sight).some((c) => c.id === move.card)).toBe(true);
           if (move.bell) s = kitReducer(s, { type: "bell", by: me });
-          s = kitReducer(s, { type: "play", by: me, card: move.card, color: move.color, now: moves, rng: r });
+          s = kitReducer(s, { type: "play", by: me, card: move.card, color: move.color, target: move.target, now: moves, rng: r });
         } else if (move.type === "keep") s = kitReducer(s, { type: "keep", by: me, now: moves });
         else s = kitReducer(s, { type: "draw", by: me, now: moves, rng: r });
         expect(s).not.toBe(before);
         if (s.open && r() < 0.3) s = kitReducer(s, { type: "catch", by: s.players.find((p) => p.id !== s.open)!.id, rng: r });
-        expect(total(s)).toBe(108);
+        expect(total(s)).toBe(116);
         moves++;
       }
       expect(s.phase.kind).toBe("over");
     }
-  });
+  }, 30_000);
 });

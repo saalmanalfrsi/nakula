@@ -342,7 +342,7 @@ describe("kitsune in a room", () => {
     const move = botMove({ me: id, hand: v.hand ?? [], drew: v.drew, table: v.pub }, rng);
     if (move.type === "play") {
       if (move.bell) room = play(room, id, { type: "bell" });
-      return play(room, id, { type: "card", card: move.card, color: move.color });
+      return play(room, id, { type: "card", card: move.card, color: move.color, target: move.target });
     }
     return play(room, id, { type: move.type });
   };

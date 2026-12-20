@@ -26,7 +26,10 @@ export type SoundName =
   | "whoosh"
   | "reveal"
   | "lantern"
-  | "score";
+  | "score"
+  | "fireworks"
+  | "swap"
+  | "stamp";
 
 // Miyako bushi ("in" scale) intervals: D Eb G A Bb
 const SCALE = [0, 1, 5, 7, 8];
@@ -352,6 +355,24 @@ class SoundEngine {
         break;
       case "score":
         [5, 8].forEach((s, i) => this.pluck(ctx, scaleFreq(s), t + i * 0.06, 0.26));
+        break;
+      case "fireworks":
+        // A whistle going up, then pops with sparks falling after them.
+        this.noiseSweep(ctx, t, 500, 3800, 0.42, 0.05);
+        [0, 0.16, 0.3, 0.5].forEach((d, i) => {
+          this.drum(ctx, t + 0.42 + d, 0.32);
+          this.noiseSweep(ctx, t + 0.42 + d, 4200, 700, 0.45, 0.07);
+          this.bell(ctx, scaleFreq(10 + i), t + 0.5 + d, 0.05, 1.4);
+        });
+        break;
+      case "swap":
+        this.noiseSweep(ctx, t, 2600, 380, 0.32, 0.12);
+        this.noiseSweep(ctx, t + 0.16, 380, 2600, 0.32, 0.12);
+        this.pluck(ctx, scaleFreq(8), t + 0.3, 0.22, 0.4);
+        break;
+      case "stamp":
+        this.drum(ctx, t, 0.45);
+        this.wood(ctx, t, 520, 0.22);
         break;
     }
   }

@@ -257,8 +257,8 @@ function Resonance({ u }: { u: string }) {
 /** A hand of five held up, the Fox in front, under a string of lanterns in the four colors. */
 const HAND: Card[] = [
   { id: 1, color: "red", face: 7 },
-  { id: 2, color: "gold", face: "skip" },
-  { id: 3, color: "green", face: 3 },
+  { id: 2, color: "gold", face: "switch" },
+  { id: 3, color: "green", face: "fireworks" },
   { id: 4, color: "blue", face: "turn" },
   { id: 5, color: null, face: "plus4" },
 ];

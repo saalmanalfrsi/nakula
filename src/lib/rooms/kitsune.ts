@@ -218,7 +218,7 @@ function carryOut(state: KitState, plan: Plan, rng: Rng, now: number): KitState 
       const { move } = plan;
       if (move.type === "play") {
         const rung = move.bell ? kitReducer(state, { type: "bell", by: plan.by }) : state;
-        const played = kitReducer(rung, { type: "play", by: plan.by, card: move.card, color: move.color, now, rng });
+        const played = kitReducer(rung, { type: "play", by: plan.by, card: move.card, color: move.color, target: move.target, now, rng });
         if (played !== rung) return played;
       }
       if (move.type === "keep" || state.drew != null) return kitReducer(state, { type: "keep", by: plan.by, now });
@@ -294,7 +294,8 @@ export function moveKitsune(play: KitPlay, by: KitMover, a: PlayAction): KitPlay
       return advance(play, by.members, rng, now);
     case "card": {
       const color = COLORS.includes(a.color as Color) ? (a.color as Color) : undefined;
-      return put(kitReducer(state, { type: "play", by: id, card: Number(a.card), color, now, rng }));
+      const target = typeof a.target === "string" ? a.target : undefined;
+      return put(kitReducer(state, { type: "play", by: id, card: Number(a.card), color, target, now, rng }));
     }
     case "draw":
       return put(kitReducer(state, { type: "draw", by: id, now, rng }));

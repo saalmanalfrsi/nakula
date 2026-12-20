@@ -5,7 +5,8 @@
  * the public table. `BotSight` is built from those two and nothing else, so
  * it cannot peek at other hands or at the draw pile. It plays like a decent
  * player, not a perfect one: it keeps its Foxes for later, attacks a player
- * who is close to winning, now and then forgets the bell, and takes its time.
+ * who is close to winning, trades hands only when that leaves it with fewer
+ * cards, now and then forgets the bell, and takes its time.
  */
 
 import type { Rng } from "@/lib/random";
@@ -19,7 +20,7 @@ export interface BotSight {
   table: PublicKit;
 }
 
-export type BotMove = { type: "play"; card: number; color?: Color; bell: boolean } | { type: "draw" } | { type: "keep" };
+export type BotMove = { type: "play"; card: number; color?: Color; target?: string; bell: boolean } | { type: "draw" } | { type: "keep" };
 
 const chance = (rng: Rng, p: number) => rng() < p;
 
@@ -37,12 +38,38 @@ function nextCount(sight: BotSight): number {
   return next ? (counts[next.id] ?? 7) : 7;
 }
 
+/** The other player holding the fewest cards, as anyone at the table can count them. Ties go to chance. */
+function shortest(sight: BotSight, rng: Rng): { id: string; count: number } | null {
+  const { players, counts } = sight.table;
+  const others = players.filter((p) => p.id !== sight.me).map((p) => ({ id: p.id, count: counts[p.id] ?? 7, tie: rng() }));
+  others.sort((a, b) => a.count - b.count || a.tie - b.tie);
+  return others[0] ?? null;
+}
+
+/** How many cards a Switch would save: positive when the hand it takes is smaller than the one it gives. */
+function switchGain(sight: BotSight, rng: Rng): number {
+  const them = shortest(sight, rng);
+  return them ? sight.hand.length - 1 - them.count : -99;
+}
+
+/** Whether playing this card now would only hurt: a Switch that takes a bigger hand than it gives. */
+const harmful = (card: Card, sight: BotSight, rng: Rng) => card.face === "switch" && sight.hand.length > 1 && switchGain(sight, rng) < 0;
+
 function worth(card: Card, sight: BotSight, rng: Rng): number {
   const { hand, table } = sight;
   const danger = nextCount(sight) <= 2;
   const same = (color: Color | null) => hand.filter((c) => c.color === color).length;
   let score = rng() * 6;
+  if (hand.length === 1) return 100;
   if (typeof card.face === "number") score += 10 + card.face * 0.8;
+  else if (card.face === "switch") {
+    const gain = switchGain(sight, rng);
+    // Taking a winner's last cards is the whole point of the card.
+    score += gain <= 0 ? -30 : 16 + gain * 7 + ((shortest(sight, rng)?.count ?? 9) <= 2 ? 30 : 0);
+  } else if (card.face === "fireworks") {
+    const low = table.players.some((p) => p.id !== sight.me && (table.counts[p.id] ?? 7) <= 2);
+    score += 15 + (low ? 26 : 0) + (table.players.length - 2) * 1.5;
+  }
   else if (card.face === "wild") score += hand.length <= 2 ? 40 : -18;
   else if (card.face === "plus4") score += (hand.length <= 3 ? 34 : -24) + (danger ? 46 : 0);
   else score += 14 + (danger ? 30 : 0);
@@ -69,21 +96,24 @@ export function botMove(sight: BotSight, rng: Rng): BotMove {
     type: "play",
     card: card.id,
     color: isWild(card) ? favorite(hand, card.id, rng) : undefined,
+    target: card.face === "switch" && hand.length > 1 ? shortest(sight, rng)?.id : undefined,
     bell: hand.length === 2 && chance(rng, 0.86),
   });
 
   if (drew != null) {
     const card = legal.find((c) => c.id === drew);
-    // People mostly play a card they just drew, but not always a Fox.
-    return card && chance(rng, isWild(card) ? 0.75 : 0.93) ? put(card) : { type: "keep" };
+    // People mostly play a card they just drew, but not always a Fox, and never a Switch that hurts them.
+    return card && !harmful(card, sight, rng) && chance(rng, isWild(card) ? 0.75 : 0.93) ? put(card) : { type: "keep" };
   }
-  if (!legal.length) return { type: "draw" };
+  // A Switch that would hand it more cards stays in the hand.
+  const useful = table.pending > 0 ? legal : legal.filter((c) => !harmful(c, sight, rng));
+  if (!useful.length) return { type: "draw" };
   if (table.pending > 0) {
     // Passing a stacked pile on beats taking it, unless the only answer is a Fox it would rather keep.
-    const cheap = legal.find((c) => c.face === "plus2") ?? legal[0];
+    const cheap = useful.find((c) => c.face === "plus2") ?? useful[0];
     return cheap.face === "plus4" && table.pending <= 2 && hand.length > 4 && chance(rng, 0.35) ? { type: "draw" } : put(cheap);
   }
-  const best = legal.map((card) => ({ card, score: worth(card, sight, rng) })).sort((a, b) => b.score - a.score)[0].card;
+  const best = useful.map((card) => ({ card, score: worth(card, sight, rng) })).sort((a, b) => b.score - a.score)[0].card;
   return put(best);
 }
 
@@ -96,7 +126,7 @@ export function thinkTime(sight: BotSight, move: BotMove, timer: number, rng: Rn
   else {
     ms = 1100 + rng() * 1500 + Math.min(options, 8) * (60 + rng() * 90);
     const card = sight.hand.find((c) => c.id === move.card);
-    if (card && isWild(card)) ms += 500 + rng() * 800;
+    if (card && (isWild(card) || card.face === "switch")) ms += 500 + rng() * 800;
     if (move.bell) ms += 250 + rng() * 400;
   }
   // Sometimes people just take a while.

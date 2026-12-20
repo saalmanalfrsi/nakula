@@ -112,6 +112,7 @@ const TEXT = defineCopy<Record<GameId, GameText>>({
       rules: [
         "Everyone gets seven cards. Play one that matches the top card by color, number or symbol.",
         "Skip passes over the next player, Turn reverses the order and +2 makes the next player draw two and miss a turn.",
+        "Switch trades your whole hand with a player you pick. Fireworks makes everyone else draw one.",
         "The Fox goes on anything and names the next color. The Fox +4 also makes the next player draw four, but only when you hold nothing in the color on the table.",
         "Nothing fits? Draw one. If it fits, you may play it at once.",
         "Ring the bell as you play your second to last card, or anyone can catch you and you draw two. First to empty their hand wins.",
@@ -164,6 +165,7 @@ const TEXT = defineCopy<Record<GameId, GameText>>({
       rules: [
         "Semua dapat tujuh kartu. Mainkan kartu yang cocok dengan kartu teratas, entah warna, angka, atau simbolnya.",
         "Lewati melompati pemain berikutnya, Putar membalik arah, dan +2 membuat pemain berikutnya mengambil dua kartu dan kehilangan giliran.",
+        "Tukar menukar semua kartumu dengan pemain yang kamu pilih. Kembang Api membuat semua pemain lain mengambil satu kartu.",
         "Rubah bisa ditaruh di atas kartu apa pun dan memilih warna berikutnya. Rubah +4 juga membuat pemain berikutnya mengambil empat, tapi hanya boleh dimainkan kalau kamu tidak punya kartu berwarna sama dengan yang sedang berlaku.",
         "Tidak ada yang cocok? Ambil satu kartu. Kalau cocok, boleh langsung dimainkan.",
         "Bunyikan lonceng saat memainkan kartu kedua terakhir. Kalau lupa, siapa pun bisa menangkapmu dan kamu mengambil dua kartu. Yang pertama menghabiskan kartu menang.",
