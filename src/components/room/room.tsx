@@ -323,19 +323,20 @@ export function useStartProblem(): string | null {
 }
 
 /** What follows a finished match. */
-export function ResultActions() {
+/** What happens after a game. `stack` keeps the buttons one above the other on any screen. */
+export function ResultActions({ className = "mt-12", stack = false }: { className?: string; stack?: boolean } = {}) {
   const t = useCopy(ROOM_COPY);
   const { amHost, host, send } = useRoomValue();
   const problem = useStartProblem();
   const [busy, setBusy] = useState(false);
-  if (!amHost) return <p className="relative mt-12 text-center font-bold text-haze">{t.hostNext(host.name)}</p>;
+  if (!amHost) return <p className={`relative ${className} text-center font-bold text-haze`}>{t.hostNext(host.name)}</p>;
   const run = async (op: "start" | "lobby") => {
     setBusy(true);
     await send({ op });
     setBusy(false);
   };
   return (
-    <div className="relative mt-12 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
+    <div className={`relative ${className} flex flex-col items-stretch justify-center gap-3 ${stack ? "" : "sm:flex-row sm:items-center"}`}>
       {!problem && (
         <PlateButton variant="primary" size="lg" sound="reveal" loading={busy} onClick={() => void run("start")}>
           {t.rematch}

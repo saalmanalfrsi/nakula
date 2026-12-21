@@ -1,12 +1,9 @@
 "use client";
 
-import { animate, AnimatePresence, motion } from "motion/react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { CardBack, CardFace, FOUR, FoxFire, KIT_COPY, Sign, SUIT, useCardName } from "@/components/games/kitsune/cards";
+import { AnimatePresence, motion } from "motion/react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { CardFace, FOUR, FoxFire, KIT_COPY, Sign, SUIT, useCardName } from "@/components/games/kitsune/cards";
 import { maskId, PLAY_COPY, recordKitsune, useEventLine } from "@/components/games/kitsune/parts";
-import { Incense } from "@/components/game/Incense";
-import { ResultsHero } from "@/components/game/ResultsParts";
 import { useLater } from "@/components/game/useLater";
 import { useGate } from "@/components/transitions/Gate";
 import { TourStage } from "@/components/tour/Tour";
@@ -18,6 +15,10 @@ import { forgetRoom, quickMatch, savedName } from "@/lib/rooms/client";
 import type { PlayAction } from "@/lib/rooms/types";
 import { haptic } from "@/lib/settings";
 import { playSound } from "@/lib/sound";
+import { openingOf, RoomArt, TableArt } from "./kitsune/Backdrop";
+import { EmptySeat, Guest } from "./kitsune/Guest";
+import { FIG_H, FIG_W, layoutScene, toScreen, type Scene, type Spot } from "./kitsune/scene";
+import { cardW, Deck, deckPose, poseAt, spotsOf, Stage, type Flying, type Pose } from "./kitsune/Stage";
 import { ResultActions, usePlay, useRoomValue, useTurnCue } from "./room";
 import { ChatBar } from "./RoomChat";
 
@@ -80,234 +81,101 @@ function useFresh(log: KitEvent[], handle: (fresh: KitEvent[]) => void) {
 export function RoomKitsune() {
   const { play } = usePlay("kitsune");
   useWake(play.wake);
-  const kind = play.pub.phase.kind;
+  // The game is played and ends in the same room; a new game sits down afresh, so the deal plays again.
   return (
-    <AnimatePresence mode="wait">
-      <motion.div
-        key={kind}
-        className="flex flex-1 flex-col"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0, scale: kind === "seating" ? 1.04 : 1 }}
-        transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-      >
-        {kind === "seating" ? <Seating /> : kind === "over" ? <Results /> : <Table />}
-      </motion.div>
-    </AnimatePresence>
+    <motion.div key={play.pub.id} className="flex flex-1 flex-col" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}>
+      <TableRoom />
+    </motion.div>
   );
 }
 
-const EMA = "M50 13L95 35V91Q95 96 90 96H10Q5 96 5 91V35Z";
+/* ───────── The room and the table ───────── */
 
-/** A wooden prayer plaque hung by its cord, painted with the mask its player wears. */
-function Ema({ mask, className = "" }: { mask: number; className?: string }) {
-  return (
-    <svg viewBox="0 0 100 100" className={`kit-ema ${className}`} aria-hidden>
-      <path d="M40 0L50 14L60 0" className="kit-ema-cord" fill="none" strokeWidth="4" strokeLinejoin="round" />
-      <path d={EMA} fill="#c69058" />
-      <path d="M50 13L95 35V43L50 21L5 43V35Z" fill="#7b4a25" />
-      <path d="M13 54Q29 51 43 55M57 84Q73 80 88 84M11 77Q21 75 29 78M70 58Q80 56 88 58" stroke="#8a5a2d" strokeOpacity=".5" strokeWidth="1.5" fill="none" strokeLinecap="round" />
-      <use href={`#${maskId(mask)}`} x="24" y="40" width="52" height="52" />
-      <path d={EMA} className="kit-ema-edge" fill="none" />
-    </svg>
-  );
+interface Box {
+  w: number;
+  /** From the top of the screen to the foot of the room. */
+  h: number;
+  /** How far the room reaches up behind the bar. */
+  lift: number;
+  /** Where the near edge of the table goes. */
+  rim: number;
 }
 
-/** One shrine gate on a 300 by 250 grid, scaled about the middle of its foot. */
-function Gate({ x, foot, s, paint: [pillar, beam, top, shade] }: { x: number; foot: number; s: number; paint: string[] }) {
-  const X = (u: number) => (x - 150 * s + u * s).toFixed(1);
-  const Y = (v: number) => (foot - 250 * s + v * s).toFixed(1);
-  return (
-    <g>
-      <path d={`M${X(44)} ${Y(50)}H${X(72)}L${X(76)} ${Y(250)}H${X(40)}Z`} fill={pillar} />
-      <path d={`M${X(228)} ${Y(50)}H${X(256)}L${X(260)} ${Y(250)}H${X(224)}Z`} fill={pillar} />
-      <path d={`M${X(62)} ${Y(50)}H${X(72)}L${X(76)} ${Y(250)}H${X(66)}ZM${X(246)} ${Y(50)}H${X(256)}L${X(260)} ${Y(250)}H${X(250)}Z`} fill={shade} />
-      <path d={`M${X(20)} ${Y(88)}H${X(280)}V${Y(101)}H${X(20)}ZM${X(143)} ${Y(46)}H${X(157)}V${Y(88)}H${X(143)}ZM${X(4)} ${Y(34)}H${X(296)}V${Y(48)}H${X(4)}Z`} fill={beam} />
-      <path d={`M${X(-16)} ${Y(16)}Q${X(150)} ${Y(-6)} ${X(316)} ${Y(16)}L${X(310)} ${Y(35)}Q${X(150)} ${Y(18)} ${X(-10)} ${Y(35)}Z`} fill={top} />
-    </g>
-  );
+/** Distance from the top of the page, by layout alone, so a screen sliding in does not throw it off. */
+function pageTop(el: HTMLElement): number {
+  let y = 0;
+  for (let e: HTMLElement | null = el; e; e = e.offsetParent as HTMLElement | null) y += e.offsetTop;
+  return y;
 }
 
-/** A color part of the way into the night haze. */
-function haze(color: string, t: number): string {
-  const FOG = [0x2a, 0x18, 0x40];
-  const rgb = [1, 3, 5].map((i, k) => Math.round(parseInt(color.slice(i, i + 2), 16) * (1 - t) + FOG[k] * t));
-  return `#${rgb.map((n) => n.toString(16).padStart(2, "0")).join("")}`;
-}
-
-const NEAR = ["#8e2433", "#a52b3a", "#1c0a14", "#6c1a29"];
-const GATES = [0.13, 0.2, 0.3, 0.44, 0.64, 0.92].map((s, i, all) => ({ s, paint: NEAR.map((c) => haze(c, 0.82 - (i / (all.length - 1)) * 0.6)) }));
-
-/** Vermilion gates down a shrine path, standing behind the table. Far ones fade into the night. */
-function Shrine() {
-  return (
-    <svg className="kit-shrine" viewBox="0 0 400 240" preserveAspectRatio="xMidYMax meet" aria-hidden>
-      {GATES.map((g) => (
-        <Gate key={g.s} x={200} foot={236 + g.s * 10} s={g.s} paint={g.paint} />
-      ))}
-    </svg>
-  );
-}
-
-/* ───────── Waiting for players ───────── */
-
-function Seating() {
-  const t = useCopy(PLAY_COPY);
-  const { play, me } = usePlay("kitsune");
-  const { pub, size } = play;
-  const now = useServerClock(1000);
-  const full = pub.players.length >= size;
-  const seconds = Math.max(0, Math.floor((now - pub.startedAt) / 1000));
-  const mine = Math.max(
-    0,
-    pub.players.findIndex((p) => p.id === me.id),
-  );
-  const seats = Array.from({ length: size }, (_, i) => pub.players[i] ?? null);
-  const last = pub.log.at(-1);
-
-  useEffect(() => {
-    if (last?.kind === "sit" && last.by !== me.id) playSound("tap");
-  }, [last, me.id]);
-
-  return (
-    <div className="kit-seating">
-      <div className="kit-ring" style={{ "--n": size } as React.CSSProperties}>
-        <div className="kit-board" aria-hidden>
-          <svg viewBox="0 0 100 140" className="kit-board-deck">
-            <BackDeck />
-          </svg>
-        </div>
-        <ul>
-          {seats.map((p, i) => {
-            // Everyone sees themselves at the bottom of the table.
-            const place = (i - mine + size) % size;
-            return (
-              <li
-                key={p?.id ?? `seat${i}`}
-                className="kit-cushion"
-                data-empty={!p}
-                style={
-                  {
-                    "--a": `${90 + (place * 360) / size}deg`,
-                  } as React.CSSProperties
-                }
-              >
-                <AnimatePresence>
-                  {p && (
-                    <motion.span
-                      className="flex flex-col items-center"
-                      initial={{ opacity: 0, y: -26, scale: 0.6 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      transition={{
-                        type: "spring",
-                        stiffness: 240,
-                        damping: 18,
-                      }}
-                    >
-                      <Ema mask={p.mask} className="kit-cushion-ema" />
-                      <span className="kit-cushion-name">{p.id === me.id ? t.you : p.name}</span>
-                    </motion.span>
-                  )}
-                </AnimatePresence>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-      <div className="mt-8 text-center short:mt-4" role="status">
-        <h2 className="font-display text-3xl text-washi sm:text-4xl">
-          {full ? t.seated : t.looking}
-          {!full && <span className="dots" aria-hidden />}
-        </h2>
-        <p className="mt-2 font-display text-xl tabular-nums text-haze">
-          {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
-        </p>
-      </div>
-    </div>
-  );
-}
-
-/** The deck waiting in the middle of the board before the deal. */
-function BackDeck() {
-  return (
-    <>
-      <g transform="translate(-4 -4)" opacity=".6">
-        <rect x="1" y="1" width="98" height="138" rx="10" fill="#1d0d34" stroke="#e7c58a" strokeOpacity=".5" strokeWidth="2" />
-      </g>
-      <rect x="1" y="1" width="98" height="138" rx="10" fill="url(#nk-card-back)" />
-      <rect x="1" y="1" width="98" height="138" rx="10" fill="url(#nk-pat-back)" />
-      <rect x="6" y="6" width="88" height="128" rx="6" fill="none" stroke="url(#nk-gilt)" strokeWidth="1.7" />
-      <use href="#nk-kitsune" x="30" y="50" width="40" height="40" />
-    </>
-  );
-}
-
-/* ───────── The table ───────── */
-
-/** The mat under the pile in the color in force, three fox fires circling it the way the turns go. */
-function ColorMat({ color, dir }: { color: Color; dir: 1 | -1 }) {
-  return (
-    <div className="kit-mat" aria-hidden>
-      <AnimatePresence initial={false}>
-        <motion.svg
-          key={color}
-          viewBox="0 0 120 120"
-          className="kit-mat-cloth"
-          initial={{ clipPath: "circle(0% at 50% 50%)" }}
-          animate={{ clipPath: "circle(50% at 50% 50%)" }}
-          exit={{ opacity: 0, transition: { delay: 0.55, duration: 0.2 } }}
-          transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-        >
-          <circle cx="60" cy="60" r="59" fill={SUIT[color].lac} />
-          <circle cx="60" cy="60" r="59" fill={`url(#nk-pat-${color})`} />
-          <circle cx="60" cy="60" r="59" fill="url(#nk-card-shade)" />
-          <circle cx="60" cy="60" r="56" fill="none" stroke="url(#nk-gilt)" strokeWidth="1.8" />
-          <circle cx="60" cy="60" r="52.5" fill="none" stroke="#f6dfae" strokeOpacity=".3" strokeWidth=".7" />
-        </motion.svg>
-      </AnimatePresence>
-      <svg viewBox="0 0 140 140" className="kit-fires" data-dir={dir}>
-        {[0, 120, 240].map((a) => (
-          <g key={a} transform={`rotate(${a} 70 70) translate(70 6) rotate(${dir === 1 ? -90 : 90}) scale(.78)`}>
-            <FoxFire color={color} />
-          </g>
-        ))}
-      </svg>
-    </div>
-  );
-}
-
-/** A card on the pile. The newest one flies in from whoever played it. */
-function PileCard({ card, depth, from }: { card: Card; depth: number; from: string | null }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const start = useRef({ depth, from });
+/** Measures the room, which reaches from the top of the screen down to the foot of the hand. */
+function useBox() {
+  const room = useRef<HTMLDivElement>(null);
+  const hand = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<Box | null>(null);
   useLayoutEffect(() => {
-    const el = ref.current;
-    const { depth: d, from: by } = start.current;
-    const seat = by && document.querySelector(`[data-seat="${by}"]`);
-    if (!el || d !== 0 || !seat) return;
-    const a = seat.getBoundingClientRect();
-    const b = el.getBoundingClientRect();
-    animate(
-      el,
-      {
-        x: [a.left + a.width / 2 - (b.left + b.width / 2), 0],
-        y: [a.top + a.height / 2 - (b.top + b.height / 2), 0],
-        scale: [0.5, 1],
-      },
-      { type: "spring", stiffness: 230, damping: 24 },
-    );
+    const measure = () => {
+      const r = room.current;
+      const hd = hand.current;
+      if (!r || !hd) return;
+      const lift = Math.max(0, Math.round(pageTop(r) - window.scrollY));
+      const handTop = pageTop(hd) - window.scrollY;
+      const cardH = Math.max(60, hd.offsetHeight - 26);
+      const next = { w: r.offsetWidth, h: r.offsetHeight + lift, lift, rim: Math.round(handTop + cardH * 0.7) };
+      setBox((now) => (now && now.w === next.w && now.h === next.h && now.lift === next.lift && now.rim === next.rim ? now : next));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    if (room.current) ro.observe(room.current);
+    if (hand.current) ro.observe(hand.current);
+    window.addEventListener("resize", measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", measure);
+    };
   }, []);
-  return (
-    <div ref={ref} className="kit-pile-card" data-under={depth > 0} style={{ "--d": depth } as React.CSSProperties}>
-      <CardFace card={card} />
-    </div>
-  );
+  return { room, hand, box };
 }
+
+/** Where a player's hands are, holding their cards. */
+const handsOf = (sc: Scene, s: Spot): Pose => ({ x: s.x, y: sc.yF - 140 * sc.u, z: s.z + sc.R * 0.05, rx: 0, ry: 180, rz: 0 });
+
+/** A point on the table toward a player, this far out from the middle. */
+function toward(sc: Scene, s: Spot, r: number, turn = 0) {
+  const phi = s.phi + turn;
+  return { x: sc.R * r * Math.sin(phi), z: sc.zc - sc.R * r * Math.cos(phi) };
+}
+
+/** How far a name tag drops, in pixels, when it would cover the one beside it. */
+const TAG_DROP = 31;
+
+/**
+ * Where each name goes: on the table in front of its player. A name that
+ * would run into one already placed drops a row lower.
+ */
+function tagsOf(sc: Scene | null, names: (string | undefined)[]) {
+  if (!sc) return [];
+  const placed: { x: number; y: number; w: number }[] = [];
+  return sc.seats.map((s, i) => {
+    const q = toward(sc, s, 1.02);
+    const a = toScreen(sc, q.x, sc.yT, q.z);
+    const x = Math.min(sc.w - 40, Math.max(40, a.x));
+    // Roughly how wide the tag is: the name, capped as the style caps it, and the card count.
+    const w = Math.min(96, 7.2 * (names[i]?.length ?? 0)) + 30;
+    let row = 0;
+    while (row < 2 && placed.some((p) => Math.abs(p.x - x) < (p.w + w) / 2 + 4 && Math.abs(p.y - (a.y + row * TAG_DROP)) < 28)) row++;
+    placed.push({ x, y: a.y + row * TAG_DROP, w });
+    return { at: { x, y: a.y }, row };
+  });
+}
+
+/** Your own place at the near side of the table. */
+const MY_SPOT = (sc: Scene) => ({ x: sc.R * 0.34, z: sc.zc + sc.R * 0.62 });
 
 type Played = Extract<KitEvent, { kind: "play" }>;
 
 /** The sign of a card that changes the game, flaring up over the pile for a moment. */
-function Splash({ played }: { played: Played | undefined }) {
+function Splash({ played, at, size }: { played: Played | undefined; at: { x: number; y: number }; size: number }) {
   const [first] = useState(played?.n ?? 0);
   const fresh = played && played.n > first && typeof played.card.face !== "number" ? played : null;
   return (
@@ -316,11 +184,11 @@ function Splash({ played }: { played: Played | undefined }) {
         <motion.div
           key={fresh.n}
           className="kit-splash"
-          style={{ "--halo": SUIT[fresh.color].deep } as React.CSSProperties}
+          style={{ left: at.x - size / 2, top: at.y - size * 0.62, width: size, "--halo": SUIT[fresh.color].deep } as React.CSSProperties}
           initial={{ opacity: 0, scale: 0.4 }}
           animate={{ opacity: [0, 1, 1, 0], scale: [0.4, 1.12, 1.2, 1.45] }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 1.15, times: [0, 0.22, 0.62, 1], ease: "easeOut" }}
+          transition={{ duration: 1.15, times: [0, 0.22, 0.62, 1], ease: "easeOut", delay: 0.35 }}
         >
           {isWild(fresh.card) ? (
             <svg viewBox="-50 -50 100 100">
@@ -339,86 +207,16 @@ function Splash({ played }: { played: Played | undefined }) {
   );
 }
 
-interface Flight {
-  key: string;
-  from: DOMRect;
-  to: DOMRect;
-  delay: number;
-  /** Width of the card in flight, when it is not drawn from the deck. */
-  size?: number;
-}
-
-const rectOf = (id: string) => document.querySelector(`[data-seat="${id}"]`)?.getBoundingClientRect();
-
-/** Face down cards travelling: from the deck to whoever draws, and both ways when hands are traded. */
-function Flights({ log, players }: { log: KitEvent[]; players: KitPlayer[] }) {
-  const [flights, setFlights] = useState<Flight[]>([]);
-  useFresh(log, (fresh) => {
-    const deck = document.querySelector("[data-deck]")?.getBoundingClientRect();
-    const add: Flight[] = [];
-    const fly = (n: number, from: DOMRect | undefined, to: DOMRect | undefined, key: string, lag = 0, size?: number) => {
-      if (!from || !to) return;
-      for (let i = 0; i < Math.min(n, 6); i++) add.push({ key: `${key}:${i}`, from, to, delay: lag + i * 0.09, size });
-    };
-    for (const e of fresh) {
-      if (e.kind === "draw" || e.kind === "take") fly(e.count, deck, rectOf(e.by), `${e.n}`);
-      else if (e.kind === "caught") fly(2, deck, rectOf(e.target), `${e.n}`);
-      else if (e.kind === "fireworks") players.filter((p) => p.id !== e.by).forEach((p, i) => fly(1, deck, rectOf(p.id), `${e.n}:${p.id}`, 0.5 + i * 0.07));
-      else if (e.kind === "swap") {
-        // Small cards passing each other between the two seats.
-        fly(4, rectOf(e.by), rectOf(e.target), `${e.n}:a`, 0, 34);
-        fly(4, rectOf(e.target), rectOf(e.by), `${e.n}:b`, 0.05, 34);
-      }
-    }
-    // Not cleared on the next change: cards already on their way still land.
-    if (add.length) setFlights((now) => [...now, ...add]);
-  });
-  if (!flights.length) return null;
-  return createPortal(
-    <div className="pointer-events-none fixed inset-0 z-40" aria-hidden>
-      {flights.map((f) => {
-        const w = f.size ?? Math.min(f.from.width * 0.62, 64, f.to.width * 0.9);
-        return (
-          <motion.span
-            key={f.key}
-            className="kit-flight"
-            style={{ width: w }}
-            initial={{
-              x: f.from.left + f.from.width / 2 - w / 2,
-              y: f.from.top + f.from.height / 2 - w * 0.7,
-              opacity: 1,
-            }}
-            animate={{
-              x: f.to.left + f.to.width / 2 - w / 2,
-              y: f.to.top + f.to.height / 2 - w * 0.7,
-              opacity: [1, 1, 0],
-              scale: [1, 1, 0.7],
-            }}
-            transition={{
-              duration: 0.55,
-              delay: f.delay,
-              ease: [0.22, 1, 0.36, 1],
-            }}
-            onAnimationComplete={() => setFlights((now) => now.filter((x) => x.key !== f.key))}
-          >
-            <CardBack />
-          </motion.span>
-        );
-      })}
-    </div>,
-    document.body,
-  );
-}
-
 interface Stamp {
   key: string;
-  at: DOMRect;
+  x: number;
+  y: number;
   mark: "skip" | number;
   mine: boolean;
 }
 
 /** A vermilion seal pressed on whoever loses a turn or has to draw. */
-function Stamps({ log, me }: { log: KitEvent[]; me: string }) {
+function Stamps({ log, me, where }: { log: KitEvent[]; me: string; where: (id: string) => { x: number; y: number } | null }) {
   const [stamps, setStamps] = useState<Stamp[]>([]);
   const later = useLater();
   useFresh(log, (fresh) => {
@@ -430,8 +228,8 @@ function Stamps({ log, me }: { log: KitEvent[]; me: string }) {
     }
     const add: Stamp[] = [];
     for (const [id, mark] of marks) {
-      const at = rectOf(id);
-      if (at) add.push({ key: `${fresh[fresh.length - 1].n}:${id}`, at, mark, mine: id === me });
+      const at = where(id);
+      if (at) add.push({ key: `${fresh[fresh.length - 1].n}:${id}`, ...at, mark, mine: id === me });
     }
     if (!add.length) return;
     later(() => {
@@ -441,32 +239,28 @@ function Stamps({ log, me }: { log: KitEvent[]; me: string }) {
     setStamps((now) => [...now, ...add]);
     later(() => setStamps((now) => now.filter((s) => !add.includes(s))), 1700);
   });
-  if (!stamps.length) return null;
-  return createPortal(
-    <div className="pointer-events-none fixed inset-0 z-40" aria-hidden>
-      <AnimatePresence>
-        {stamps.map((s) => (
-          <motion.span
-            key={s.key}
-            className="kit-stamp"
-            style={{ left: s.at.left + s.at.width / 2, top: s.mine ? s.at.top + Math.min(s.at.height / 2, 60) : s.at.top + s.at.height * 0.42 }}
-            initial={{ opacity: 0, scale: 2.4 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.92, transition: { duration: 0.3 } }}
-            transition={{ type: "spring", stiffness: 520, damping: 26, delay: 0.2 }}
-          >
-            {s.mark === "skip" ? (
-              <svg viewBox="-20 -20 40 40" className="kit-stamp-sign">
-                <Sign face="skip" size={34} color="#fff3e2" />
-              </svg>
-            ) : (
-              `+${s.mark}`
-            )}
-          </motion.span>
-        ))}
-      </AnimatePresence>
-    </div>,
-    document.body,
+  return (
+    <AnimatePresence>
+      {stamps.map((s) => (
+        <motion.span
+          key={s.key}
+          className="kit-stamp"
+          style={{ left: s.x, top: s.y }}
+          initial={{ opacity: 0, scale: 2.4 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 0.92, transition: { duration: 0.3 } }}
+          transition={{ type: "spring", stiffness: 520, damping: 26, delay: 0.2 }}
+        >
+          {s.mark === "skip" ? (
+            <svg viewBox="-20 -20 40 40" className="kit-stamp-sign">
+              <Sign face="skip" size={34} color="#fff3e2" />
+            </svg>
+          ) : (
+            `+${s.mark}`
+          )}
+        </motion.span>
+      ))}
+    </AnimatePresence>
   );
 }
 
@@ -483,98 +277,169 @@ interface Spark {
 
 const SPARK_COLORS = ["#ffe6a6", SUIT.red.light, SUIT.gold.light, SUIT.green.light, SUIT.blue.light, "#ff8a6e"];
 
-/** Rockets going up over the table and bursting, when someone plays Fireworks. */
-function Fireworks({ log }: { log: KitEvent[] }) {
+/**
+ * Rockets going up over the garden, seen through the open doors, when someone
+ * plays Fireworks, and a longer show when the game is won.
+ */
+function Fireworks({ sc, log, show }: { sc: Scene; log: KitEvent[]; show: number }) {
   const [sparks, setSparks] = useState<Spark[]>([]);
   const [rockets, setRockets] = useState<{ key: string; x: number; y: number; rise: number; delay: number }[]>([]);
+  const [flash, setFlash] = useState(0);
   const later = useLater();
+  const open = openingOf(sc);
+  const W = open.x1 - open.x0;
+  const H = open.y1 - open.y0;
+  const burst = (key: string, count: number, lag: number) => {
+    const rng = cryptoRng();
+    const reach = Math.min(W, H) * 0.24;
+    const add: Spark[] = [];
+    const up: typeof rockets = [];
+    for (let b = 0; b < count; b++) {
+      const x = W * (0.14 + 0.72 * ((b + rng()) / count));
+      const y = H * (0.12 + 0.28 * rng());
+      const color = SPARK_COLORS[Math.floor(rng() * SPARK_COLORS.length)];
+      const delay = lag + b * 0.22 + rng() * 0.1;
+      up.push({ key: `${key}:${b}`, x, y, rise: H * 0.5, delay });
+      for (let i = 0; i < 26; i++) {
+        const a = (i / 26) * Math.PI * 2 + rng() * 0.25;
+        const d = reach * (0.55 + rng() * 0.45);
+        add.push({ key: `${key}:${b}:${i}`, x, y, dx: Math.cos(a) * d, dy: Math.sin(a) * d, color: i % 4 === 0 ? "#fff6e6" : color, delay: delay + 0.36, size: 2.5 + rng() * 3 });
+      }
+    }
+    setRockets((now) => [...now, ...up]);
+    setSparks((now) => [...now, ...add]);
+    later(() => setFlash((f) => f + 1), lag * 1000);
+    later(
+      () => {
+        setSparks((now) => now.filter((s) => !add.includes(s)));
+        setRockets((now) => now.filter((r) => !up.includes(r)));
+      },
+      2600 + lag * 1000,
+    );
+  };
+  const fire = useRef(burst);
+  useLayoutEffect(() => {
+    fire.current = burst;
+  });
   useFresh(log, (fresh) => {
     const lit = fresh.find((e) => e.kind === "fireworks");
     if (!lit) return;
-    const rng = cryptoRng();
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    const reach = Math.min(w, h) * 0.2;
-    const add: Spark[] = [];
-    const up: typeof rockets = [];
-    for (let b = 0; b < 4; b++) {
-      const x = w * (0.16 + 0.68 * ((b + rng()) / 4));
-      const y = h * (0.12 + 0.3 * rng());
-      const color = SPARK_COLORS[Math.floor(rng() * SPARK_COLORS.length)];
-      const delay = b * 0.2;
-      up.push({ key: `${lit.n}:${b}`, x, y, rise: h * 0.3, delay });
-      for (let i = 0; i < 24; i++) {
-        const a = (i / 24) * Math.PI * 2 + rng() * 0.25;
-        const d = reach * (0.55 + rng() * 0.45);
-        add.push({ key: `${lit.n}:${b}:${i}`, x, y, dx: Math.cos(a) * d, dy: Math.sin(a) * d, color: i % 4 === 0 ? "#fff6e6" : color, delay: delay + 0.36, size: 3 + rng() * 3.5 });
-      }
-    }
     playSound("fireworks");
-    setRockets(up);
-    setSparks(add);
-    later(() => {
-      setSparks((now) => now.filter((s) => !add.includes(s)));
-      setRockets((now) => now.filter((r) => !up.includes(r)));
-    }, 2600);
+    burst(`${lit.n}`, 4, 0);
   });
-  if (!sparks.length) return null;
-  return createPortal(
-    <div className="kit-sky" aria-hidden>
-      {rockets.map((r) => (
-        <span key={r.key} className="kit-rocket" style={{ "--x": `${r.x}px`, "--y": `${r.y}px`, "--rise": `${r.rise}px`, "--delay": `${r.delay}s` } as React.CSSProperties} />
-      ))}
-      {sparks.map((s) => (
-        <span
-          key={s.key}
-          className="kit-spark"
-          style={
-            {
-              "--x": `${s.x}px`,
-              "--y": `${s.y}px`,
-              "--dx": `${s.dx}px`,
-              "--dy": `${s.dy}px`,
-              "--c": s.color,
-              "--s": `${s.size}px`,
-              "--delay": `${s.delay}s`,
-            } as React.CSSProperties
-          }
-        />
-      ))}
-    </div>,
-    document.body,
+  // The winner's show: three volleys over the garden.
+  useEffect(() => {
+    if (!show) return;
+    for (let v = 0; v < 3; v++) fire.current(`end${show}:${v}`, 5, 0.4 + v * 1.5);
+  }, [show]);
+  return (
+    <>
+      {sparks.length > 0 && (
+        <div className="kit-sky" style={{ left: open.x0, top: open.y0, width: W, height: H }} aria-hidden>
+          {rockets.map((r) => (
+            <span key={r.key} className="kit-rocket" style={{ "--x": `${r.x}px`, "--y": `${r.y}px`, "--rise": `${r.rise}px`, "--delay": `${r.delay}s` } as React.CSSProperties} />
+          ))}
+          {sparks.map((s) => (
+            <span
+              key={s.key}
+              className="kit-spark"
+              style={
+                {
+                  "--x": `${s.x}px`,
+                  "--y": `${s.y}px`,
+                  "--dx": `${s.dx}px`,
+                  "--dy": `${s.dy}px`,
+                  "--c": s.color,
+                  "--s": `${s.size}px`,
+                  "--delay": `${s.delay}s`,
+                } as React.CSSProperties
+              }
+            />
+          ))}
+        </div>
+      )}
+      {flash > 0 && <span key={flash} className="kit-flash" aria-hidden />}
+    </>
   );
 }
 
-/** A shrine bell on its braided rope. It swings whenever anyone rings it. */
-function Bell({ rung }: { rung: number }) {
+/** A kagura bell: tiers of little gold bells on a handle, streamers in the five colors. It shakes when rung. */
+const RINGS = [
+  { y: 13, rx: 7, n: 4 },
+  { y: 26, rx: 14, n: 6 },
+  { y: 41, rx: 21, n: 8 },
+];
+/** Little bells round three rings of wire, drawn from the back of the cluster to the front. */
+const BELLS = RINGS.flatMap((r, k) =>
+  Array.from({ length: r.n }, (_, i) => {
+    const a = (i / r.n) * Math.PI * 2 + k * 0.5;
+    return { x: 30 + r.rx * Math.cos(a), y: r.y + r.rx * 0.32 * Math.sin(a), back: Math.sin(a) < -0.15 };
+  }),
+).sort((p, q) => p.y - q.y);
+
+function Suzu({ rung }: { rung: number }) {
   return (
     <motion.svg
       key={rung}
-      viewBox="0 0 60 96"
-      className="kit-bell-art"
+      viewBox="0 0 60 120"
+      className="kit-suzu-art"
       aria-hidden
-      style={{ originX: "50%", originY: "0%" }}
-      initial={{ rotate: rung ? 16 : 0 }}
+      style={{ originX: "50%", originY: "96%" }}
+      initial={{ rotate: rung ? 9 : 0 }}
       animate={{ rotate: 0 }}
-      transition={{ type: "spring", stiffness: 120, damping: 4 }}
+      transition={{ type: "spring", stiffness: 260, damping: 5 }}
     >
-      <path d="M30 0V44" stroke="#f6ead8" strokeWidth="7" />
-      <path d="M26.5 3L33.5 9M26.5 13L33.5 19M26.5 23L33.5 29M26.5 33L33.5 39" stroke="#c6383f" strokeWidth="3.4" />
-      <rect x="21" y="40" width="18" height="8" rx="2" fill="#7c4c05" />
-      <circle cx="30" cy="68" r="22" fill="url(#nk-gilt)" stroke="#7c4c05" strokeWidth="2.2" />
-      <path d="M12 62Q30 55 48 62" stroke="#7c4c05" strokeWidth="2" fill="none" />
-      <path d="M20 78H40" stroke="#4d2f03" strokeWidth="4.4" strokeLinecap="round" />
-      <circle cx="30" cy="78" r="3.6" fill="#4d2f03" />
-      <path d="M17 58Q21 51 29 49" stroke="#fff4cf" strokeWidth="2.6" strokeLinecap="round" fill="none" />
+      <path d="M20 110H40L43 118H17Z" fill="#3a2214" />
+      <path d="M20 110H40V112H20Z" fill="#6d4226" />
+      {["#c4202e", "#e6a72c", "#33925a", "#2c5db2", "#f6ead8"].map((c, i) => (
+        <path key={c} d={`M${29 + i * 0.6} 54C${22 - i * 2} 68 ${27 - i * 2.4} 88 ${19 - i * 2.6} ${106 - i}`} stroke={c} strokeWidth="2.4" fill="none" strokeLinecap="round" />
+      ))}
+      <path d="M27.5 50H32.5V110H27.5Z" fill="#7a4a28" />
+      <path d="M27.5 58H32.5M27.5 64H32.5M27.5 70H32.5M27.5 76H32.5" stroke="#c4202e" strokeWidth="2.2" />
+      <path d="M30 3V50" stroke="#8a6326" strokeWidth="1.8" />
+      {RINGS.map((r) => (
+        <ellipse key={r.y} cx="30" cy={r.y} rx={r.rx} ry={r.rx * 0.32} fill="none" stroke="#8a6326" strokeWidth="1.1" />
+      ))}
+      {BELLS.map((b, i) => (
+        <g key={i} opacity={b.back ? 0.75 : 1}>
+          <circle cx={b.x} cy={b.y} r="4.7" fill="url(#nk-gilt)" stroke="#5a3a0a" strokeWidth=".7" />
+          <path d={`M${b.x - 2.6} ${b.y + 1.5}H${b.x + 2.6}`} stroke="#4d2f03" strokeWidth="1.1" strokeLinecap="round" />
+          <circle cx={b.x - 1.6} cy={b.y - 1.7} r="1.1" fill="#fff6d8" opacity=".85" />
+        </g>
+      ))}
+      <circle cx="30" cy="3" r="2.6" fill="url(#nk-gilt)" />
     </motion.svg>
   );
 }
 
-/** The incense for the turn in play. Ticks on its own so the table does not redraw four times a second. */
-function TurnClock({ since, timer }: { since: number; timer: number }) {
+/** The incense burning down in front of whoever is on turn. It moves to the next player each turn. */
+function Censer({ sc, at, since, timer, mine }: { sc: Scene; at: { x: number; z: number }; since: number; timer: number; mine: boolean }) {
   const now = useServerClock(250);
-  const left = Math.max(0, Math.ceil((since + timer * 1000 - now) / 1000));
-  return <Incense left={left} total={timer} className="kit-clock" />;
+  const total = timer * 1000;
+  const left = Math.max(0, since + total - now);
+  const secs = Math.ceil(left / 1000);
+  const p = toScreen(sc, at.x, sc.yT, at.z);
+  const width = sc.R * 0.15 * p.s;
+  const tip = 102 - 88 * (left / total);
+  return (
+    <div className="kit-censer" data-low={secs <= 5} style={{ transform: `translate(${(p.x - width / 2).toFixed(1)}px, ${(p.y - width * 3).toFixed(1)}px)`, width }}>
+      <svg viewBox="0 0 40 120" aria-hidden>
+        <g key={since}>
+          <path className="kit-censer-smoke" d={`M20 ${tip - 2}C14 ${tip - 14} 26 ${tip - 22} 19 ${tip - 34}C13 ${tip - 44} 24 ${tip - 52} 20 ${tip - 62}`} />
+          <path d={`M19 ${tip}H21V102H19Z`} fill="#7a4526" />
+          <circle cx="20" cy={tip} r="2.1" className="kit-censer-ember" />
+        </g>
+        <path d="M6 100H34Q34 114 20 116Q6 114 6 100Z" fill="url(#nk-gilt)" />
+        <path d="M4 99H36V103H4Z" fill="#7a5a1c" />
+        <path d="M13 116H27L29 120H11Z" fill="#4d2f03" />
+      </svg>
+      {mine && (
+        <span className="kit-censer-time" role="timer">
+          {secs}
+        </span>
+      )}
+    </div>
+  );
 }
 
 /** Picks the color a Fox names. */
@@ -594,7 +459,6 @@ function ColorPicker({ onPick, onClose }: { onPick: (color: Color) => void; onCl
               {
                 "--lac": SUIT[c].lac,
                 "--mark": SUIT[c].mark,
-                "--pat": `url(#nk-pat-${c})`,
               } as React.CSSProperties
             }
             onClick={() => onPick(c)}
@@ -615,58 +479,68 @@ function ColorPicker({ onPick, onClose }: { onPick: (color: Color) => void; onCl
   );
 }
 
-/** Picks whose hand a Switch takes. */
-function TargetPicker({ players, counts, onPick, onClose }: { players: KitPlayer[]; counts: Record<string, number>; onPick: (id: string) => void; onClose: () => void }) {
+type Picking = { card: number; kind: "color" | "target" };
+
+/** Seconds since the table opened, while it fills. */
+function Waiting({ since, full }: { since: number; full: boolean }) {
   const t = useCopy(PLAY_COPY);
+  const now = useServerClock(1000);
+  const seconds = Math.max(0, Math.floor((now - since) / 1000));
   return (
-    <motion.div className="kit-picker" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 24 }} role="dialog" aria-label={t.swapWith}>
-      <p className="font-display text-xl text-washi">{t.swapWith}</p>
-      <div className="kit-targets">
-        {players.map((p) => (
-          <button key={p.id} type="button" className="kit-target" onClick={() => onPick(p.id)}>
-            <Ema mask={p.mask} className="kit-target-ema" />
-            <span className="kit-target-name">{p.name}</span>
-            <span className="kit-target-count">{t.cards(counts[p.id] ?? 0)}</span>
-          </button>
-        ))}
-      </div>
-      <button type="button" className="mt-2 w-full py-1 text-sm font-bold text-haze" onClick={onClose}>
-        {t.cancel}
-      </button>
-    </motion.div>
+    <>
+      <p className="kit-turn" role="status">
+        {full ? t.seated : t.looking}
+        {!full && <span className="dots" aria-hidden />}
+      </p>
+      <p className="kit-news tabular-nums">
+        {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+      </p>
+    </>
   );
 }
 
-type Picking = { card: number; kind: "color" | "target" };
-
-function Table() {
+function TableRoom() {
   const t = useCopy(PLAY_COPY);
   const nameCard = useCardName();
   const eventLine = useEventLine();
   const { play, me, act, away, view } = usePlay("kitsune");
-  const { pub, hand, drew } = play;
+  const { pub, hand, drew, size } = play;
+  const seating = pub.phase.kind === "seating";
   const { players } = pub;
   const seat = players.findIndex((p) => p.id === me.id);
-  const turnId = players[pub.turn]?.id;
-  const mine = turnId === me.id && hand != null;
+  // Seats round the table: you at the near side, everyone else in turn order from your left.
+  const count = seating ? Math.max(size, players.length) : players.length;
+  const others: (KitPlayer | null)[] =
+    seat >= 0 ? Array.from({ length: count - 1 }, (_, i) => players[(seat + 1 + i) % count] ?? null) : Array.from({ length: count }, (_, i) => players[i] ?? null);
+  const winner = pub.phase.kind === "over" ? pub.phase.winner : null;
+  const over = winner != null;
+  // Once the game is won the lamp stays on the winner.
+  const turnId = seating ? null : (winner ?? players[pub.turn]?.id);
+  const mine = !over && turnId === me.id && hand != null;
   const nameOf = (id: string) => players.find((p) => p.id === id)?.name ?? "";
-  const others = seat >= 0 ? [...players.slice(seat + 1), ...players.slice(0, seat)] : players;
   const [busy, setBusy] = useState(false);
   const [picking, setPicking] = useState<Picking | null>(null);
   if (picking != null && (!mine || !hand?.some((c) => c.id === picking.card))) setPicking(null);
   const [entered, setEntered] = useState(false);
   useTurnCue(mine);
+  const { room, hand: handBox, box } = useBox();
+  const sc = useMemo(
+    () => (box ? layoutScene({ w: box.w, h: box.h, top: box.lift + (box.w >= 600 && box.h <= 500 ? 14 : 62), rim: box.rim, guests: others.length }) : null),
+    [box, others.length],
+  );
 
   useEffect(() => {
+    if (seating) return;
     const id = setTimeout(() => setEntered(true), 900);
     return () => clearTimeout(id);
-  }, []);
+  }, [seating]);
 
   // Sounds for what the others do. My own taps already make theirs.
   const last = pub.log.at(-1);
   useEffect(() => {
     if (!last) return;
-    if (last.kind === "caught") {
+    if (last.kind === "sit" && last.by !== me.id) playSound("tap");
+    else if (last.kind === "caught") {
       playSound(last.target === me.id ? "wrong" : "select");
       if (last.target === me.id) haptic([30, 40, 30]);
     } else if (last.kind === "swap") {
@@ -695,8 +569,15 @@ function Table() {
     await act(action);
     setBusy(false);
   };
-  const top = tableTop(pub);
-  const fits = (c: Card) => mine && !!hand && canPlay(top, hand, c, drew);
+  const choosing = picking?.kind === "target";
+  useEffect(() => {
+    if (!picking) return;
+    const close = (e: KeyboardEvent) => e.key === "Escape" && setPicking(null);
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [picking]);
+  const top = seating ? null : tableTop(pub);
+  const fits = (c: Card) => mine && !!hand && !!top && canPlay(top, hand, c, drew);
   const choose = (card: Card) => {
     if (!fits(card) || busy) return;
     if (isWild(card)) {
@@ -705,7 +586,8 @@ function Table() {
       return;
     }
     // A Switch with cards left after it asks who to trade with, unless there is only one choice.
-    if (card.face === "switch" && hand!.length > 1 && others.length > 1) {
+    const rivals = others.filter((p): p is KitPlayer => !!p);
+    if (card.face === "switch" && hand!.length > 1 && rivals.length > 1) {
       playSound("select");
       setPicking({ card: card.id, kind: "target" });
       return;
@@ -716,113 +598,300 @@ function Table() {
   };
 
   const open = pub.open;
-  const canCatch = open != null && open !== me.id && seat >= 0;
-  const canRing = !!hand && ((mine && hand.length === 2 && pub.rang !== me.id) || open === me.id);
+  const canCatch = !seating && !over && open != null && open !== me.id && seat >= 0;
+  const canRing = !seating && !over && !!hand && ((mine && hand.length === 2 && pub.rang !== me.id) || open === me.id);
   const rung = [...pub.log].reverse().find((e) => e.kind === "bell" || e.kind === "caught")?.n ?? 0;
   const lastPlay = [...pub.log].reverse().find((e): e is Played => e.kind === "play");
 
+  /* Where things are, on this screen. */
+  const spotOf = useCallback(
+    (id: string) => {
+      const i = others.findIndex((p) => p?.id === id);
+      return sc && i >= 0 ? sc.seats[i] : null;
+    },
+    [others, sc],
+  );
+  const myPose = useCallback(
+    (cardId?: number): Pose | null => {
+      if (!sc || !room.current) return null;
+      const base = room.current.getBoundingClientRect();
+      const lift = box?.lift ?? 0;
+      const el = (cardId != null && document.querySelector(`[data-hand-card="${cardId}"]`)) || handBox.current;
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      const width = cardId != null ? r.width : Math.min(r.width, 90);
+      return poseAt(sc, { x: r.left - base.left + r.width / 2, y: r.top - base.top + lift + Math.min(r.height, width * 1.4) / 2, width }, cardId == null);
+    },
+    [sc, room, handBox, box],
+  );
+  const handsPose = useCallback(
+    (id: string): Pose | null => {
+      if (!sc) return null;
+      if (id === me.id) return myPose();
+      const s = spotOf(id);
+      return s ? handsOf(sc, s) : null;
+    },
+    [sc, me.id, myPose, spotOf],
+  );
+
+  /* Cards in the air. */
+  const [flights, setFlights] = useState<Flying[]>([]);
+  const dealt = useRef(!seating);
+  useEffect(() => {
+    if (seating || dealt.current || !sc) return;
+    dealt.current = true;
+    const from = deckPose(sc);
+    const add: Flying[] = [];
+    players.forEach((p, i) => {
+      const to = handsPose(p.id);
+      if (!to) return;
+      for (let k = 0; k < 3; k++) add.push({ key: `deal:${p.id}:${k}`, from, to, delay: k * 0.28 + i * 0.07 });
+    });
+    setFlights((now) => [...now, ...add]);
+  }, [seating, sc, players, handsPose]);
+  useFresh(pub.log, (fresh) => {
+    if (!sc) return;
+    const deck = deckPose(sc);
+    const add: Flying[] = [];
+    const fly = (n: number, from: Pose | null, to: Pose | null, key: string, lag = 0) => {
+      if (!from || !to) return;
+      for (let i = 0; i < Math.min(n, 6); i++) add.push({ key: `${key}:${i}`, from, to, delay: lag + i * 0.09 });
+    };
+    for (const e of fresh) {
+      if (e.kind === "draw" || e.kind === "take") fly(e.count, deck, handsPose(e.by), `${e.n}`);
+      else if (e.kind === "caught") fly(2, deck, handsPose(e.target), `${e.n}`);
+      else if (e.kind === "fireworks") players.filter((p) => p.id !== e.by).forEach((p, i) => fly(1, deck, handsPose(p.id), `${e.n}:${p.id}`, 0.5 + i * 0.07));
+      else if (e.kind === "swap") {
+        fly(4, handsPose(e.by), handsPose(e.target), `${e.n}:a`);
+        fly(4, handsPose(e.target), handsPose(e.by), `${e.n}:b`, 0.05);
+      }
+    }
+    if (add.length) setFlights((now) => [...now, ...add]);
+  });
+  const flown = useCallback((key: string) => setFlights((now) => now.filter((f) => f.key !== key)), []);
+  const newest = useCallback(
+    (card: Card): Pose | null => {
+      if (!lastPlay || lastPlay.card.id !== card.id) return null;
+      return lastPlay.by === me.id ? myPose(card.id) : handsPose(lastPlay.by);
+    },
+    [lastPlay, me.id, myPose, handsPose],
+  );
+
+  /** Where a stamp goes for this player, on screen. */
+  const stampAt = useCallback(
+    (id: string) => {
+      if (!sc) return null;
+      if (id === me.id) {
+        const p = myPose();
+        if (!p) return null;
+        const q = toScreen(sc, p.x, p.y, p.z);
+        return { x: q.x, y: q.y - 20 };
+      }
+      const s = spotOf(id);
+      if (!s) return null;
+      const q = toScreen(sc, s.x, sc.yF - 150 * sc.u, s.z);
+      return { x: q.x, y: q.y };
+    },
+    [sc, me.id, myPose, spotOf],
+  );
+
+  const turnSpot =
+    sc && turnId
+      ? turnId === me.id
+        ? MY_SPOT(sc)
+        : (() => {
+            const s = spotOf(turnId);
+            return s ? toward(sc, s, 0.8, s.phi >= 0 ? -0.42 : 0.42) : null;
+          })()
+      : null;
+
+  const deckSpot = sc ? spotsOf(sc).deck : null;
+  const deckLabel = sc && deckSpot ? toScreen(sc, deckSpot.x, sc.yT, deckSpot.z + cardW(sc) * 0.72) : null;
+  const pileAt = sc ? toScreen(sc, 0, sc.yT, spotsOf(sc).pile.z) : null;
+  const bellAt = sc ? toScreen(sc, sc.R * 0.66, sc.yT, sc.zc + sc.R * 0.42) : null;
+  const order = sc ? sc.seats.map((s, i) => ({ s, p: others[i], i })).sort((a, b) => a.s.z - b.s.z) : [];
+  const tagNames = others.map((p) => p?.name).join("\n");
+  const tags = useMemo(() => tagsOf(sc, tagNames.split("\n")), [sc, tagNames]);
+  // The words at the top left of a wide screen stop short of the first person at the table.
+  const clear = sc
+    ? Math.min(
+        ...sc.seats.map((s) => {
+          const at = toScreen(sc, s.x, sc.yF, s.z);
+          return at.x - FIG_W * sc.u * at.s * 0.31;
+        }),
+        sc.w,
+      )
+    : null;
+
   return (
-    <div className="kit-table" data-mine={mine} data-chat={!view.quick}>
-      <ol className="kit-others" style={{ "--n": others.length } as React.CSSProperties}>
-        {others.map((p) => {
-          const count = pub.counts[p.id] ?? 0;
-          return (
-            <li key={p.id} className="kit-seat" data-seat={p.id} data-turn={p.id === turnId} data-away={away.has(p.id)} data-open={open === p.id} data-low={count <= 2}>
-              <span className="kit-seat-hang">
-                <Ema mask={p.mask} />
-                <motion.span key={count} className="kit-seat-count" initial={{ scale: 1.4 }} animate={{ scale: 1 }}>
-                  {count}
-                </motion.span>
-              </span>
-              <span className="kit-seat-name">{p.name}</span>
-            </li>
-          );
-        })}
-      </ol>
-
-      <div className="kit-tray">
-        <Shrine />
-        <button
-          type="button"
-          className="kit-deck"
-          data-deck
-          data-tour="deck"
-          disabled={!mine || busy}
-          onClick={() => {
-            playSound("tap");
-            void send(drew != null ? { type: "keep" } : { type: "draw" });
-          }}
-          aria-label={drew != null ? t.keep : pub.pending ? t.take(pub.pending) : t.draw}
+    <div
+      ref={room}
+      className="kit-room"
+      data-mine={mine}
+      data-chat={!view.quick}
+      style={clear != null ? ({ "--clear": `${Math.round(clear)}px` } as React.CSSProperties) : undefined}
+    >
+      {sc && box && (
+        <div
+          className="kit-view"
+          data-choosing={choosing}
+          data-over={over}
+          style={{ top: -box.lift, height: sc.h, perspective: `${sc.P.toFixed(1)}px`, perspectiveOrigin: `${sc.w / 2}px ${sc.hz.toFixed(1)}px` }}
         >
-          <span className="kit-deck-stack">
-            <CardBack />
-            <CardBack />
-            <CardBack />
-          </span>
-          {mine && <span className="kit-deck-label">{drew != null ? t.keep : pub.pending ? t.take(pub.pending) : t.draw}</span>}
-        </button>
-        <div className="kit-pile" data-tour="pile">
-          <ColorMat color={pub.color} dir={pub.dir} />
-          {pub.pile.map((c, i) => (
-            <PileCard key={c.id} card={c} depth={pub.pile.length - 1 - i} from={lastPlay?.card.id === c.id ? lastPlay.by : null} />
-          ))}
-          <Splash played={lastPlay} />
-        </div>
-      </div>
-
-      <div className="kit-side">
-        <div className="kit-status">
-          <div className="min-w-0 flex-1">
-            <p className="kit-turn" role="status">
-              {mine ? t.yourTurn : t.turnOf(nameOf(turnId ?? ""))}
-            </p>
-            <TurnClock key={pub.turnAt} since={pub.turnAt} timer={pub.settings.timer} />
-          </div>
-          <button
-            type="button"
-            className="kit-bell"
-            data-tour="bell"
-            data-live={canCatch || canRing}
-            disabled={!(canCatch || canRing) || busy}
-            onClick={() => {
-              playSound("lantern");
-              haptic(12);
-              void send(canCatch ? { type: "catch" } : { type: "bell" });
-            }}
-          >
-            <Bell rung={rung} />
-            <span className="kit-bell-label">{canCatch ? t.catchThem(nameOf(open!)) : t.ring}</span>
-          </button>
-        </div>
-
-        <p className="kit-news" aria-live="polite">
-          <AnimatePresence mode="wait">
-            {said && quiet !== said.n && (
-              <motion.span key={said.n} className="inline-block" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}>
-                {eventLine(said, nameOf, me.id)}
-              </motion.span>
-            )}
-          </AnimatePresence>
-        </p>
-      </div>
-
-      {hand ? (
-        <div className="kit-hand" data-seat={me.id} data-tour="hand">
-          <AnimatePresence>
-            {picking?.kind === "color" && <ColorPicker key="color" onPick={(color) => void send({ type: "card", card: picking.card, color })} onClose={() => setPicking(null)} />}
-            {picking?.kind === "target" && (
-              <TargetPicker
-                key="target"
-                players={others}
-                counts={pub.counts}
-                onPick={(target) => {
-                  playSound("flip");
-                  void send({ type: "card", card: picking.card, target });
+          <RoomArt sc={sc} />
+          <Fireworks sc={sc} log={pub.log} show={pub.phase.kind === "over" ? pub.phase.at : 0} />
+          {/* While a Switch waits for its target the room goes dark round the people you can pick. */}
+          <div className="kit-veil" aria-hidden />
+          {order.map(({ s, p, i }) => {
+            const at = toScreen(sc, s.x, sc.yF, s.z);
+            const width = FIG_W * sc.u * at.s;
+            return (
+              <div
+                key={p?.id ?? `seat${i}`}
+                className="kit-guest"
+                data-seat={p?.id}
+                data-turn={!!p && p.id === turnId}
+                data-away={!!p && away.has(p.id)}
+                style={{ left: at.x - width / 2, top: at.y - (width * FIG_H) / FIG_W, width }}
+              >
+                {p ? (
+                  <motion.div key={p.id} initial={{ opacity: 0, y: "-6%" }} animate={{ opacity: 1, y: "0%" }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}>
+                    <Guest id={p.id} mask={p.mask} count={seating ? 0 : (pub.counts[p.id] ?? 0)} />
+                  </motion.div>
+                ) : (
+                  <EmptySeat />
+                )}
+                {p && choosing && (
+                  <button
+                    type="button"
+                    className="kit-guest-pick"
+                    aria-label={`${p.name}, ${t.cards(pub.counts[p.id] ?? 0)}`}
+                    onClick={() => {
+                      if (!picking) return;
+                      playSound("flip");
+                      void send({ type: "card", card: picking.card, target: p.id });
+                    }}
+                  />
+                )}
+              </div>
+            );
+          })}
+          <TableArt sc={sc} />
+          <Stage
+            sc={sc}
+            pile={pub.pile}
+            color={pub.color}
+            dir={pub.dir}
+            newest={newest}
+            flights={flights}
+            onFlown={flown}
+            deck={
+              <Deck
+                sc={sc}
+                disabled={!mine || busy}
+                data-live={mine && !busy}
+                onClick={() => {
+                  playSound("tap");
+                  void send(drew != null ? { type: "keep" } : { type: "draw" });
                 }}
-                onClose={() => setPicking(null)}
+                aria-label={drew != null ? t.keep : pub.pending ? t.take(pub.pending) : t.draw}
               />
-            )}
-          </AnimatePresence>
+            }
+          />
+          {mine && deckLabel && (
+            <span className="kit-deck-label" style={{ left: deckLabel.x, top: deckLabel.y }}>
+              {drew != null ? t.keep : pub.pending ? t.take(pub.pending) : t.draw}
+            </span>
+          )}
+          {!seating && !over && turnSpot && <Censer sc={sc} at={turnSpot} since={pub.turnAt} timer={pub.settings.timer} mine={mine} />}
+          {!seating && !over && bellAt && (
+            <button
+              type="button"
+              className="kit-suzu"
+              data-tour="bell"
+              data-live={canCatch || canRing}
+              disabled={!(canCatch || canRing) || busy}
+              style={{ left: bellAt.x, top: bellAt.y, width: sc.R * 0.24 * bellAt.s }}
+              onClick={() => {
+                playSound("lantern");
+                haptic(12);
+                void send(canCatch ? { type: "catch" } : { type: "bell" });
+              }}
+              aria-label={canCatch ? t.catchThem(nameOf(open!)) : t.ring}
+            >
+              <Suzu rung={rung} />
+              {(canCatch || canRing) && <span className="kit-suzu-label">{canCatch ? t.catchThem(nameOf(open!)) : t.ring}</span>}
+            </button>
+          )}
+          {tags.map(({ at, row }, i) => {
+            const p = others[i];
+            if (!p) return null;
+            const n = pub.counts[p.id] ?? 0;
+            return (
+              <div
+                key={p.id}
+                className="kit-tag"
+                data-row={row}
+                data-turn={p.id === turnId}
+                data-open={open === p.id}
+                data-low={!seating && n <= 2}
+                data-away={away.has(p.id)}
+                style={{ left: at.x, top: at.y }}
+              >
+                <span className="kit-tag-name">{p.name}</span>
+                {!seating && (
+                  <motion.span key={n} className="kit-tag-count" initial={{ scale: 1.4 }} animate={{ scale: 1 }}>
+                    {n}
+                  </motion.span>
+                )}
+              </div>
+            );
+          })}
+          {pileAt && <div className="kit-pile-spot" data-tour="pile" style={{ left: pileAt.x, top: pileAt.y, width: cardW(sc) * pileAt.s * 1.5, height: cardW(sc) * pileAt.s }} />}
+          {pileAt && <Splash played={lastPlay} at={pileAt} size={cardW(sc) * pileAt.s * 1.5} />}
+          <Stamps log={pub.log} me={me.id} where={stampAt} />
+        </div>
+      )}
+
+      <div className="kit-caption" style={over ? { visibility: "hidden" } : undefined}>
+        {seating ? (
+          <Waiting since={pub.startedAt} full={players.length >= size} />
+        ) : (
+          <>
+            <p className="kit-turn" role="status">
+              {choosing ? t.swapWho : mine ? t.yourTurn : t.turnOf(nameOf(turnId ?? ""))}
+            </p>
+            <p className="kit-news" aria-live="polite">
+              <AnimatePresence mode="wait">
+                {said && quiet !== said.n && (
+                  <motion.span key={said.n} className="inline-block" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}>
+                    {eventLine(said, nameOf, me.id)}
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </p>
+          </>
+        )}
+      </div>
+
+      <div ref={handBox} className="kit-hand" data-seat={me.id} data-tour={hand ? "hand" : undefined}>
+        <AnimatePresence>
+          {picking?.kind === "color" && <ColorPicker key="color" onPick={(color) => void send({ type: "card", card: picking.card, color })} onClose={() => setPicking(null)} />}
+          {choosing && (
+            <motion.button
+              key="cancel"
+              type="button"
+              className="kit-cancel"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 12 }}
+              onClick={() => setPicking(null)}
+            >
+              {t.cancel}
+            </motion.button>
+          )}
+        </AnimatePresence>
+        {hand && !over ? (
           <div className="kit-hand-scroll">
             <ul className="kit-hand-row" style={{ "--n": hand.length } as React.CSSProperties}>
               <AnimatePresence initial={!entered}>
@@ -832,23 +901,16 @@ function Table() {
                     <motion.li
                       key={c.id}
                       layout
-                      initial={{ opacity: 0, y: -70 }}
+                      style={{ "--i": i } as React.CSSProperties}
+                      initial={{ opacity: 0, y: 70 }}
                       animate={{ opacity: 1, y: 0 }}
-                      exit={{
-                        opacity: 0,
-                        y: -90,
-                        transition: { duration: 0.2 },
-                      }}
-                      transition={{
-                        type: "spring",
-                        stiffness: 300,
-                        damping: 28,
-                        delay: entered ? 0 : 0.25 + i * 0.07,
-                      }}
+                      exit={{ opacity: 0, transition: { duration: 0.06 } }}
+                      transition={{ type: "spring", stiffness: 300, damping: 28, delay: entered ? 0.25 : 0.9 + i * 0.07 }}
                     >
                       <button
                         type="button"
                         className="kit-hand-card"
+                        data-hand-card={c.id}
                         data-fit={ok}
                         data-dim={mine && !ok}
                         data-drawn={c.id === drew}
@@ -865,15 +927,13 @@ function Table() {
               </AnimatePresence>
             </ul>
           </div>
-        </div>
-      ) : (
-        <p className="kit-watch">{t.watching}</p>
-      )}
+        ) : (
+          !seating && !over && <p className="kit-watch">{t.watching}</p>
+        )}
+      </div>
 
-      <Flights log={pub.log} players={players} />
-      <Stamps log={pub.log} me={me.id} />
-      <Fireworks log={pub.log} />
-      {hand && <TourStage game="kitsune" stage="table" />}
+      {hand && !over && <TourStage game="kitsune" stage="table" />}
+      {over && <EndScroll winner={winner} />}
       {!view.quick && <ChatBar />}
     </div>
   );
@@ -881,20 +941,20 @@ function Table() {
 
 /* ───────── The end ───────── */
 
-function Results() {
+/**
+ * When the game is won a hanging scroll comes down in front of the table and
+ * unrolls: the winner's mask at the head, then everyone in order with the
+ * cards they were left holding. Fireworks go up outside.
+ */
+function EndScroll({ winner }: { winner: string }) {
   const t = useCopy(PLAY_COPY);
   const nameCard = useCardName();
   const { play, me, view, send } = usePlay("kitsune");
   const gate = useGate();
   const { pub, full } = play;
-  const winner = pub.phase.kind === "over" ? pub.phase.winner : "";
   const won = winner === me.id;
   const champ = pub.players.find((p) => p.id === winner);
-  const rows = standings({
-    players: pub.players,
-    hands: full ?? {},
-    phase: pub.phase,
-  });
+  const rows = standings({ players: pub.players, hands: full ?? {}, phase: pub.phase });
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -915,67 +975,75 @@ function Results() {
   };
 
   return (
-    <div className="relative mx-auto w-full max-w-3xl px-4 pb-[calc(env(safe-area-inset-bottom)+var(--foot)+2rem)] pt-10 sm:px-6">
-      <ResultsHero
-        tone={won ? "gold" : "dark"}
-        emblem={champ ? maskId(champ.mask) : undefined}
-        title={won ? t.youWin : t.winner(champ?.name ?? "")}
-        titleClass={won ? "text-gold" : "text-washi"}
-        subtitle={won ? t.won : t.wonBy(champ?.name ?? "")}
-      />
-      <ol className="kit-ranks">
-        {rows.map((r, i) => {
-          const p = pub.players.find((x) => x.id === r.id)!;
-          const cards = full?.[r.id] ?? [];
-          return (
-            <motion.li
-              key={r.id}
-              className="kit-rank"
-              data-me={r.id === me.id}
-              data-first={i === 0}
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: 1 + i * 0.08 }}
+    <div className="kit-end">
+      <motion.div className="kit-scroll" initial={{ opacity: 0, y: -40 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1], delay: 0.5 }}>
+        <span className="kit-scroll-cord" aria-hidden />
+        <span className="kit-scroll-rod" aria-hidden />
+        <motion.div
+          className="kit-scroll-body"
+          initial={{ clipPath: "inset(0% -24px 100% -24px)" }}
+          animate={{ clipPath: "inset(0% -24px -24px -24px)" }}
+          transition={{ duration: 1.1, ease: [0.45, 0, 0.2, 1], delay: 0.85 }}
+        >
+          <div className="kit-scroll-paper">
+            {champ && (
+              <svg viewBox="0 0 100 100" className="kit-scroll-mask" aria-hidden>
+                <use href={`#${maskId(champ.mask)}`} />
+              </svg>
+            )}
+            <h2 className="kit-scroll-title" data-won={won}>
+              {won ? t.youWin : t.winner(champ?.name ?? "")}
+            </h2>
+            <ol className="kit-scroll-ranks">
+              {rows.map((r, i) => {
+                const p = pub.players.find((x) => x.id === r.id)!;
+                const cards = full?.[r.id] ?? [];
+                return (
+                  <motion.li key={r.id} data-me={r.id === me.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.5 + i * 0.12 }}>
+                    <span className="kit-scroll-place">{i + 1}</span>
+                    <svg viewBox="0 0 100 100" className="kit-scroll-face" aria-hidden>
+                      <use href={`#${maskId(p.mask)}`} />
+                    </svg>
+                    <span className="kit-scroll-name">{r.id === me.id ? t.you : p.name}</span>
+                    {cards.length > 0 && (
+                      <span className="kit-scroll-cards" aria-label={cards.map(nameCard).join(", ")}>
+                        {cards.slice(0, 6).map((c) => (
+                          <CardFace key={c.id} card={c} />
+                        ))}
+                      </span>
+                    )}
+                    <span className="kit-scroll-points">{r.id === winner ? "" : t.points(r.points)}</span>
+                  </motion.li>
+                );
+              })}
+            </ol>
+          </div>
+          <span className="kit-scroll-rod" data-end aria-hidden />
+        </motion.div>
+      </motion.div>
+      <motion.div className="kit-end-actions" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.9 }}>
+        {view.quick ? (
+          <>
+            <PlateButton variant="primary" size="lg" sound="reveal" loading={busy} onClick={() => void again()}>
+              {t.again}
+            </PlateButton>
+            <PlateButton
+              variant="secondary"
+              size="lg"
+              disabled={busy}
+              onClick={() => {
+                void send({ op: "leave" });
+                forgetRoom(view.code);
+                gate("/play");
+              }}
             >
-              <span className="w-6 shrink-0 font-display text-2xl text-gold">{i + 1}</span>
-              <Ema mask={p.mask} className="kit-rank-ema" />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-bold text-ivory">{r.id === me.id ? t.you : p.name}</span>
-                {cards.length > 0 && (
-                  <span className="kit-rank-cards" aria-label={cards.map(nameCard).join(", ")}>
-                    {cards.slice(0, 9).map((c) => (
-                      <CardFace key={c.id} card={c} />
-                    ))}
-                  </span>
-                )}
-              </span>
-              <span className="shrink-0 text-sm font-bold text-haze">{r.id === winner ? "" : t.points(r.points)}</span>
-            </motion.li>
-          );
-        })}
-      </ol>
-      {view.quick ? (
-        <div className="relative mt-10 flex flex-col items-stretch gap-3 sm:flex-row sm:justify-center">
-          <PlateButton variant="primary" size="lg" sound="reveal" loading={busy} onClick={() => void again()}>
-            {t.again}
-          </PlateButton>
-          <PlateButton
-            variant="secondary"
-            size="lg"
-            disabled={busy}
-            onClick={() => {
-              void send({ op: "leave" });
-              forgetRoom(view.code);
-              gate("/play");
-            }}
-          >
-            {t.leave}
-          </PlateButton>
-        </div>
-      ) : (
-        <ResultActions />
-      )}
-      {!view.quick && <ChatBar />}
+              {t.leave}
+            </PlateButton>
+          </>
+        ) : (
+          <ResultActions className="mt-0" stack />
+        )}
+      </motion.div>
     </div>
   );
 }

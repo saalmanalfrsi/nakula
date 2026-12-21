@@ -70,6 +70,68 @@ export function KitPaint() {
         <stop offset="1" stopColor="#1d0d34" />
       </linearGradient>
 
+      {/* The people at the table: lantern light from the front and above, night behind them. */}
+      <linearGradient id="nk-fig-shade" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#ffd6a0" stopOpacity=".26" />
+        <stop offset=".42" stopColor="#ffd6a0" stopOpacity="0" />
+        <stop offset="1" stopColor="#05020c" stopOpacity=".6" />
+      </linearGradient>
+      <linearGradient id="nk-fig-side" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stopColor="#05020c" stopOpacity=".42" />
+        <stop offset=".35" stopColor="#05020c" stopOpacity="0" />
+        <stop offset=".65" stopColor="#05020c" stopOpacity="0" />
+        <stop offset="1" stopColor="#05020c" stopOpacity=".42" />
+      </linearGradient>
+      <linearGradient id="nk-fig-skin" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#8a5e4a" />
+        <stop offset="1" stopColor="#d9a685" />
+      </linearGradient>
+      <radialGradient id="nk-fig-hair" cx=".45" cy=".25" r=".8">
+        <stop offset="0" stopColor="#3a2a3c" />
+        <stop offset="1" stopColor="#120a16" />
+      </radialGradient>
+
+      {/* Soft light round a fox fire, one for each color. */}
+      {Object.entries(SUIT_LAC).map(([c, lac]) => (
+        <radialGradient key={c} id={`nk-halo-${c}`}>
+          <stop offset="0" stopColor={lac} stopOpacity=".55" />
+          <stop offset=".5" stopColor={lac} stopOpacity=".16" />
+          <stop offset="1" stopColor={lac} stopOpacity="0" />
+        </radialGradient>
+      ))}
+      {/* The room: shoji paper in lamp light, the night outside, tatami, the lacquer table. */}
+      <linearGradient id="nk-room-paper" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#6e4c34" />
+        <stop offset=".55" stopColor="#b88c5c" />
+        <stop offset="1" stopColor="#e0b47c" />
+      </linearGradient>
+      <linearGradient id="nk-room-night" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#090821" />
+        <stop offset=".5" stopColor="#191340" />
+        <stop offset=".8" stopColor="#3b1c45" />
+        <stop offset="1" stopColor="#6a2d3a" />
+      </linearGradient>
+      <linearGradient id="nk-room-mat" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#05020c" stopOpacity=".55" />
+        <stop offset=".5" stopColor="#05020c" stopOpacity=".15" />
+        <stop offset="1" stopColor="#05020c" stopOpacity=".5" />
+      </linearGradient>
+      <linearGradient id="nk-room-rim" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#c62f37" />
+        <stop offset=".6" stopColor="#8e1a25" />
+        <stop offset="1" stopColor="#4e0b14" />
+      </linearGradient>
+      <radialGradient id="nk-room-lacquer" cx=".5" cy=".42" r=".66">
+        <stop offset="0" stopColor="#33181d" />
+        <stop offset=".55" stopColor="#170a0d" />
+        <stop offset="1" stopColor="#080305" />
+      </radialGradient>
+      <radialGradient id="nk-room-gleam">
+        <stop offset="0" stopColor="#ffe8c8" stopOpacity=".2" />
+        <stop offset=".6" stopColor="#ffe8c8" stopOpacity=".05" />
+        <stop offset="1" stopColor="#ffe8c8" stopOpacity="0" />
+      </radialGradient>
+
       <pattern id="nk-pat-red" width="24" height="41.569" patternUnits="userSpaceOnUse" patternTransform="scale(.46)">
         <path d={ASANOHA_PATH} fill="none" stroke="#ffe2cf" strokeOpacity=".2" strokeWidth="1.5" />
       </pattern>

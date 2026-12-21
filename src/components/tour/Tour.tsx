@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { PlateButton } from "@/components/ui/PlateButton";
 import { Modal, useHydrated } from "@/components/ui/Modal";
@@ -99,19 +99,35 @@ function TourOverlay({ steps: all, final, onFinish, onSkip }: { steps: TourStep[
     return () => document.removeEventListener("keydown", onKey);
   }, [go, onSkip]);
 
+  // The card is measured once it shows, so a long step still fits where it is put.
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [cardH, setCardH] = useState(220);
   const { rect, vw, vh } = frame;
+
+  // Card placement: below the target if there is room, else above, else beside it on a short wide screen, else pinned to the bottom.
+  const fits = (room: number) => room >= cardH + 24;
+  const roomRight = rect ? vw - rect.left - rect.width - 26 : 0;
+  const roomLeft = rect ? rect.left - 26 : 0;
+  const side = !!rect && !fits(vh - rect.top - rect.height) && !fits(rect.top) && Math.max(roomRight, roomLeft) >= 250 ? (roomRight >= roomLeft ? "right" : "left") : null;
+  const cardW = Math.min(380, vw - 24, side ? Math.max(roomRight, roomLeft) : 380);
+
+  useLayoutEffect(() => {
+    const h = cardRef.current?.offsetHeight;
+    if (h && Math.abs(h - cardH) > 2) setCardH(h);
+  }, [index, vw, cardW, cardH]);
+
   if (!vw) return null;
 
-  // Card placement: below the target if there is room, else above, else pinned to the bottom.
-  const cardW = Math.min(380, vw - 24);
-  const cardH = 190;
   let cardStyle: React.CSSProperties;
   if (!rect) {
     cardStyle = { left: (vw - cardW) / 2, top: Math.max(16, vh / 2 - cardH / 2) };
+  } else if (side) {
+    const top = Math.max(12, Math.min(vh - cardH - 12, rect.top + rect.height / 2 - cardH / 2));
+    cardStyle = side === "right" ? { left: rect.left + rect.width + 14, top } : { left: rect.left - 14 - cardW, top };
   } else {
     const left = Math.max(12, Math.min(vw - cardW - 12, rect.left + rect.width / 2 - cardW / 2));
-    if (vh - (rect.top + rect.height) >= cardH + 24) cardStyle = { left, top: rect.top + rect.height + 14 };
-    else if (rect.top >= cardH + 24) cardStyle = { left, bottom: vh - rect.top + 14 };
+    if (fits(vh - (rect.top + rect.height))) cardStyle = { left, top: rect.top + rect.height + 14 };
+    else if (fits(rect.top)) cardStyle = { left, bottom: vh - rect.top + 14 };
     else cardStyle = { left, bottom: "calc(env(safe-area-inset-bottom) + 16px)" };
   }
 
@@ -142,6 +158,7 @@ function TourOverlay({ steps: all, final, onFinish, onSkip }: { steps: TourStep[
 
       <motion.div
         key={index}
+        ref={cardRef}
         className="panel absolute p-5"
         style={{ ...cardStyle, width: cardW }}
         initial={{ opacity: 0, y: 10, scale: 0.98 }}
