@@ -1,12 +1,14 @@
 "use client";
 
-import type { Card, Color } from "@/lib/games/kitsune/engine";
+import type { Action, Card, Color } from "@/lib/games/kitsune/engine";
 import { defineCopy, useCopy } from "@/lib/i18n";
-import { SUIT_LAC } from "./paint";
+import { WindowArt } from "./festival";
+import { SUIT_DEEP, SUIT_LAC } from "./paint";
 
 /**
- * KITSUNE cards: lacquered boards in a gilt frame, a washi medallion in the
- * middle carrying the number or the sign. Each color has its own textile
+ * KITSUNE cards: lacquered boards in a gilt frame. Number cards carry a washi
+ * medallion with the number; every special card opens a bell shaped window
+ * onto its own night scene (`festival.tsx`). Each color has its own textile
  * pattern under the lacquer, so colors part even for someone who cannot tell
  * them apart. The Fox cards are black lacquer with four fox fires round the
  * mask. Gradients and patterns live once in the shared sprite (`KitPaint`).
@@ -15,22 +17,44 @@ import { SUIT_LAC } from "./paint";
 export const KIT_COPY = defineCopy({
   en: {
     colors: { red: "Red", gold: "Gold", green: "Green", blue: "Blue" } as Record<Color, string>,
-    faces: { skip: "Skip", turn: "Turn", plus2: "+2", switch: "Switch", fireworks: "Fireworks", wild: "Fox", plus4: "Fox +4" } as Record<string, string>,
+    faces: {
+      skip: "Skip",
+      turn: "Turn",
+      plus2: "+2",
+      switch: "Switch",
+      fireworks: "Fireworks",
+      wave: "Wave",
+      fan: "Fan",
+      again: "Again",
+      wild: "Fox",
+      plus4: "Fox +4",
+    } as Record<string, string>,
     back: "Face down card",
   },
   id: {
     colors: { red: "Merah", gold: "Emas", green: "Hijau", blue: "Biru" },
-    faces: { skip: "Lewati", turn: "Putar", plus2: "+2", switch: "Tukar", fireworks: "Kembang Api", wild: "Rubah", plus4: "Rubah +4" },
+    faces: {
+      skip: "Lewati",
+      turn: "Putar",
+      plus2: "+2",
+      switch: "Tukar",
+      fireworks: "Kembang Api",
+      wave: "Ombak",
+      fan: "Kipas",
+      again: "Lagi",
+      wild: "Rubah",
+      plus4: "Rubah +4",
+    },
     back: "Kartu tertutup",
   },
 });
 
 /** Lacquer, its dark edge, the ink in the medallion, the corner marks with their outline, and the bright core of a fire. */
 export const SUIT: Record<Color, { lac: string; deep: string; ink: string; mark: string; halo: string; light: string }> = {
-  red: { lac: SUIT_LAC.red, deep: "#701321", ink: "#a51c2a", mark: "#fff3e2", halo: "#701321", light: "#ffb08a" },
-  gold: { lac: SUIT_LAC.gold, deep: "#7c4c05", ink: "#92560a", mark: "#2a1438", halo: "#fbe3a0", light: "#fff0b0" },
-  green: { lac: SUIT_LAC.green, deep: "#11472a", ink: "#19683a", mark: "#fff3e2", halo: "#11472a", light: "#a6f0bb" },
-  blue: { lac: SUIT_LAC.blue, deep: "#10285e", ink: "#1c4696", mark: "#fff3e2", halo: "#10285e", light: "#aac8ff" },
+  red: { lac: SUIT_LAC.red, deep: SUIT_DEEP.red, ink: "#a51c2a", mark: "#fff3e2", halo: "#701321", light: "#ffb08a" },
+  gold: { lac: SUIT_LAC.gold, deep: SUIT_DEEP.gold, ink: "#92560a", mark: "#2a1438", halo: "#fbe3a0", light: "#fff0b0" },
+  green: { lac: SUIT_LAC.green, deep: SUIT_DEEP.green, ink: "#19683a", mark: "#fff3e2", halo: "#11472a", light: "#a6f0bb" },
+  blue: { lac: SUIT_LAC.blue, deep: SUIT_DEEP.blue, ink: "#1c4696", mark: "#fff3e2", halo: "#10285e", light: "#aac8ff" },
 };
 
 export const FOUR: Color[] = ["red", "gold", "green", "blue"];
@@ -148,6 +172,41 @@ export function Sign({ face, size, color }: { face: Card["face"]; size: number; 
           <circle r="3.4" fill={color} />
         </g>
       );
+    case "wave":
+      // A crest curling over, with the sea under it.
+      return (
+        <g transform={`scale(${k})`} fill="none" stroke={color} strokeLinecap="round">
+          <path d="M-15 9C-11 -2 -4 -11 6 -11C12 -11 15.5 -7 15 -2.5C14.5 1.5 10.5 3 8 1C6 -0.6 6.8 -3.6 9.4 -3.4" strokeWidth="4" />
+          <path d="M-15 15.5C-8 12 -1 12 6 15.5S12 17 15 15" strokeWidth="3" />
+        </g>
+      );
+    case "fan": {
+      // An open folding fan: the leaf and the sticks meeting at the rivet.
+      const a0 = -Math.PI + 0.42;
+      const a1 = -0.42;
+      const at = (r: number, a: number) => `${(r * Math.cos(a)).toFixed(2)} ${(9 + r * Math.sin(a)).toFixed(2)}`;
+      return (
+        <g transform={`scale(${k})`}>
+          <path d={`M${at(7.5, a0)}L${at(19, a0)}A19 19 0 0 1 ${at(19, a1)}L${at(7.5, a1)}A7.5 7.5 0 0 0 ${at(7.5, a0)}Z`} fill={color} />
+          <g stroke={color} strokeWidth="1.8" strokeLinecap="round">
+            {[0, 1, 2, 3, 4].map((i) => {
+              const a = a0 + ((a1 - a0) * i) / 4;
+              return <path key={i} d={`M0 9L${at(8, a)}`} />;
+            })}
+          </g>
+          <circle cy="9" r="2.6" fill={color} />
+        </g>
+      );
+    }
+    case "again":
+      // A loop that comes back round to where it began.
+      return (
+        <g transform={`scale(${k})`}>
+          <path d="M9.2 -9.6A13 13 0 1 0 13 1.5" fill="none" stroke={color} strokeWidth="4.2" strokeLinecap="round" />
+          <path d="M3.4 -15.6L15.6 -13.6L10.6 -2.6Z" fill={color} strokeLinejoin="round" stroke={color} strokeWidth="1.2" />
+          <circle r="3.4" fill={color} />
+        </g>
+      );
     default: {
       const text = face === "plus2" ? "+2" : face === "plus4" ? "+4" : String(face);
       return (
@@ -225,10 +284,12 @@ function FoxCrest({ cy, spread }: { cy: number; spread: number }) {
     { color: "blue", x: -spread, y: spread * 1.08, a: -140 },
   ];
   return (
-    <g transform={`translate(50 ${cy})`}>
+    <g className="kit-art" transform={`translate(50 ${cy})`}>
       {fires.map((f) => (
         <g key={f.color} transform={`translate(${f.x} ${f.y}) rotate(${f.a})`}>
-          <FoxFire color={f.color} />
+          <g className="kit-art-flicker">
+            <FoxFire color={f.color} />
+          </g>
         </g>
       ))}
       <circle r="21.5" fill="#0b0615" stroke={GILT} strokeWidth="2" />
@@ -295,24 +356,30 @@ export function CardArt({ card }: { card: Card }) {
       </g>
     );
 
+  // Every card that is not a number opens its own window.
+  if (!number) {
+    return (
+      <>
+        <Board fill={suit.lac} pattern={`nk-pat-${card.color}`} edge={suit.deep} />
+        <WindowArt face={card.face as Action} color={card.color} tones={suit} />
+        {corner(12, 25, "start")}
+        {corner(88, 127, "end")}
+      </>
+    );
+  }
+
   return (
     <>
       <Board fill={suit.lac} pattern={`nk-pat-${card.color}`} edge={suit.deep} />
       <Cords top={35} bottom={105} />
       <Medallion cy={70} r={31} ink={suit.ink} deep={suit.deep} />
       <g transform="translate(50 70)">
-        {number ? (
-          <>
-            <text x="1.3" y="19.6" textAnchor="middle" fontSize="50" fill={suit.deep} opacity=".2" style={DISPLAY}>
-              {label}
-            </text>
-            <text y="18" textAnchor="middle" fontSize="50" fill={suit.ink} style={DISPLAY}>
-              {label}
-            </text>
-          </>
-        ) : (
-          <Sign face={card.face} size={card.face === "plus2" ? 34 : 38} color={suit.ink} />
-        )}
+        <text x="1.3" y="19.6" textAnchor="middle" fontSize="50" fill={suit.deep} opacity=".2" style={DISPLAY}>
+          {label}
+        </text>
+        <text y="18" textAnchor="middle" fontSize="50" fill={suit.ink} style={DISPLAY}>
+          {label}
+        </text>
       </g>
       {corner(12, 25, "start")}
       {corner(88, 127, "end")}

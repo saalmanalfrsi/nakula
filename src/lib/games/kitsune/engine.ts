@@ -2,14 +2,18 @@
  * KITSUNE game engine: a shedding card game for two to eight players.
  *
  * Match the top card by color or by face. Skip, Turn and +2 bend the turn
- * order, Switch trades hands with a player of your choice and Fireworks makes
- * everyone else draw one. The Fox changes the color and the Fox +4 also makes
- * the next player draw. Whoever empties their hand first wins. Ring the bell
- * as you play your second to last card, or anyone may catch you and you draw
- * two.
+ * order, Switch trades hands with a player of your choice, Fireworks makes
+ * everyone else draw one, Wave passes every hand on one seat, Fan lays down
+ * every number of its color with it and Again gives you another turn. The Fox
+ * changes the color and the Fox +4 also makes the next player draw. Whoever
+ * empties their hand first wins. Ring the bell as you play your second to
+ * last card, or anyone may catch you and you draw two.
  *
- * Secrets: every hand, the draw pile and which card the player on turn just
- * drew. Phones only ever receive `publicKit` plus their own hand.
+ * On your turn you may draw as many cards as you like, one at a time, then
+ * play any card that fits or stop.
+ *
+ * Secrets: every hand, the draw pile and which card the player on turn drew
+ * last. Phones only ever receive `publicKit` plus their own hand.
  */
 
 import { shuffle, uid, type Rng } from "@/lib/random";
@@ -17,7 +21,7 @@ import { shuffle, uid, type Rng } from "@/lib/random";
 export const COLORS = ["red", "gold", "green", "blue"] as const;
 export type Color = (typeof COLORS)[number];
 
-export type Action = "skip" | "turn" | "plus2" | "switch" | "fireworks";
+export type Action = "skip" | "turn" | "plus2" | "switch" | "fireworks" | "wave" | "fan" | "again";
 export type Wild = "wild" | "plus4";
 export type Face = number | Action | Wild;
 
@@ -55,8 +59,8 @@ export type KitPhase = { kind: "seating" } | { kind: "play" } | { kind: "over"; 
 
 /** Something that happened at the table. Played cards are public; drawn ones are not. */
 export type KitEvent = { n: number; by: string } & (
-  | { kind: "play"; card: Card; color: Color }
-  | { kind: "draw"; count: number }
+  | { kind: "play"; card: Card; color: Color; also?: Card[] }
+  | { kind: "draw"; count: number; total?: number }
   | { kind: "take"; count: number }
   | { kind: "keep" }
   | { kind: "skipped" }
@@ -64,6 +68,8 @@ export type KitEvent = { n: number; by: string } & (
   | { kind: "caught"; target: string }
   | { kind: "swap"; target: string }
   | { kind: "fireworks" }
+  | { kind: "wave" }
+  | { kind: "again" }
   | { kind: "late" }
   | { kind: "sit" }
   | { kind: "stand" }
@@ -85,8 +91,10 @@ export interface KitState {
   dir: 1 | -1;
   /** Cards waiting for the player on turn when +2 and +4 are stacked. */
   pending: number;
-  /** SECRET: the card the player on turn just drew, which they may still play. */
+  /** SECRET: the card the player on turn drew last, shown to them as new. */
   drew: number | null;
+  /** Cards the player on turn has drawn this turn. They may draw on as long as they like, then play or stop. */
+  draws: number;
   /** Rang the bell this turn, before playing down to one card. */
   rang: string | null;
   /** Down to one card without ringing: anyone may catch them until the next move. */
@@ -109,7 +117,7 @@ export function isWild(card: Card): boolean {
   return card.face === "wild" || card.face === "plus4";
 }
 
-/** 116 cards: per color one 0, two of 1 to 9, two each of Skip, Turn and +2, one Switch and one Fireworks; four of each Fox. */
+/** 128 cards: per color one 0, two of 1 to 9, two each of Skip, Turn and +2, one each of Switch, Fireworks, Wave, Fan and Again; four of each Fox. */
 export function buildDeck(): Card[] {
   const cards: Card[] = [];
   const add = (color: Color | null, face: Face) => cards.push({ id: cards.length, color, face });
@@ -121,8 +129,7 @@ export function buildDeck(): Card[] {
       add(color, "turn");
       add(color, "plus2");
     }
-    add(color, "switch");
-    add(color, "fireworks");
+    for (const face of ["switch", "fireworks", "wave", "fan", "again"] as const) add(color, face);
   }
   for (let k = 0; k < 4; k++) {
     add(null, "wild");
@@ -141,7 +148,9 @@ export const handPoints = (hand: Card[]) => hand.reduce((sum, c) => sum + cardPo
 
 /** Sorted the way people hold them: by color, then by face. Foxes go last. */
 export function sortHand(hand: Card[]): Card[] {
-  const rank = (c: Card) => (c.color ? COLORS.indexOf(c.color) : 4) * 100 + (typeof c.face === "number" ? c.face : { skip: 10, turn: 11, plus2: 12, switch: 13, fireworks: 14, wild: 15, plus4: 16 }[c.face]);
+  const rank = (c: Card) =>
+    (c.color ? COLORS.indexOf(c.color) : 4) * 100 +
+    (typeof c.face === "number" ? c.face : { skip: 10, turn: 11, plus2: 12, switch: 13, fireworks: 14, wave: 15, fan: 16, again: 17, wild: 18, plus4: 19 }[c.face]);
   return [...hand].sort((a, b) => rank(a) - rank(b) || a.id - b.id);
 }
 
@@ -160,6 +169,7 @@ export function openTable(input: { players: KitPlayer[]; settings: KitSettings; 
     dir: 1,
     pending: 0,
     drew: null,
+    draws: 0,
     rang: null,
     open: null,
     n: 0,
@@ -189,6 +199,7 @@ export function dealKitsune(state: KitState, rng: Rng, now: number): KitState {
     dir: 1,
     pending: 0,
     drew: null,
+    draws: 0,
     rang: null,
     open: null,
     phase: { kind: "play" },
@@ -216,12 +227,8 @@ export interface TableTop {
   pending: number;
 }
 
-/**
- * Whether this card may go on the pile now. `hand` is the whole hand of the
- * player, `drew` the card they just drew, if any.
- */
-export function canPlay(table: TableTop, hand: Card[], card: Card, drew: number | null): boolean {
-  if (drew != null && card.id !== drew) return false;
+/** Whether this card may go on the pile now. `hand` is the whole hand of the player. */
+export function canPlay(table: TableTop, hand: Card[], card: Card): boolean {
   const { top, color, pending } = table;
   if (pending > 0) {
     // Only another draw card answers a stacked draw.
@@ -238,8 +245,11 @@ export const tableTop = (state: Pick<KitState, "pile" | "color" | "pending">): T
 
 export function playable(state: KitState, id: string): Card[] {
   const hand = state.hands[id] ?? [];
-  return hand.filter((c) => canPlay(tableTop(state), hand, c, state.drew));
+  return hand.filter((c) => canPlay(tableTop(state), hand, c));
 }
+
+/** Cards that could still be drawn: the draw pile, and the played cards under the top one that would be shuffled in. */
+export const drawable = (state: Pick<KitState, "deck" | "pile">) => state.deck.length + Math.max(0, state.pile.length - 1);
 
 /* ───────── Moves ───────── */
 
@@ -280,9 +290,9 @@ function drawCards(state: KitState, id: string, count: number, rng: Rng): { stat
   return { state: { ...state, deck, pile, hands }, cards };
 }
 
-/** Hands the turn on. The bell and a drawn card belong to the turn that ends. */
+/** Hands the turn on. The bell and the cards drawn belong to the turn that ends. */
 function pass(state: KitState, steps: number, now: number): KitState {
-  return { ...state, turn: seatAfter(state, steps), drew: null, rang: null, turnAt: now };
+  return { ...state, turn: seatAfter(state, steps), drew: null, draws: 0, rang: null, turnAt: now };
 }
 
 /** A move by anyone but the player left open ends the chance to catch them. */
@@ -293,9 +303,11 @@ function play(state: KitState, a: Extract<KitAction, { type: "play" }>): KitStat
   if (!me || me.id !== a.by) return state;
   const hand = state.hands[a.by] ?? [];
   const card = hand.find((c) => c.id === a.card);
-  if (!card || !canPlay(tableTop(state), hand, card, state.drew)) return state;
+  if (!card || !canPlay(tableTop(state), hand, card)) return state;
   if (isWild(card) && !COLORS.includes(a.color as Color)) return state;
-  const left = hand.filter((c) => c.id !== card.id);
+  // A Fan lays every number of its color down with it.
+  const also = card.face === "fan" ? hand.filter((c) => c.id !== card.id && c.color === card.color && typeof c.face === "number") : [];
+  const left = hand.filter((c) => c.id !== card.id && !also.includes(c));
   // A Switch names who to trade with, unless it is the last card or only one other player is left.
   const target = card.face === "switch" && left.length ? switchTarget(state, a.by, a.target) : null;
   if (card.face === "switch" && left.length && !target) return state;
@@ -304,15 +316,16 @@ function play(state: KitState, a: Extract<KitAction, { type: "play" }>): KitStat
   let next: KitState = {
     ...closeOpen(state, a.by),
     hands: { ...state.hands, [a.by]: left },
-    pile: [...state.pile, card],
+    pile: [...state.pile, ...also, card],
     color,
   };
-  next = record(next, [{ kind: "play", by: a.by, card, color }]);
+  next = record(next, [also.length ? { kind: "play", by: a.by, card, color, also } : { kind: "play", by: a.by, card, color }]);
 
   if (!left.length) {
-    return { ...next, drew: null, rang: null, open: null, phase: { kind: "over", winner: a.by, at: a.now } };
+    return { ...next, drew: null, draws: 0, rang: null, open: null, phase: { kind: "over", winner: a.by, at: a.now } };
   }
-  if (left.length === 1 && state.rang !== a.by) next = { ...next, open: a.by };
+  // Down to the last card from two without the bell. A Fan that sheds several at once gave no chance to ring, so it is safe.
+  if (left.length === 1 && hand.length === 2 && state.rang !== a.by) next = { ...next, open: a.by };
 
   const count = next.players.length;
   switch (card.face) {
@@ -347,6 +360,18 @@ function play(state: KitState, a: Extract<KitAction, { type: "play" }>): KitStat
       for (let step = 1; step < count; step++) lit = drawCards(lit, next.players[seatAfter(next, step)].id, 1, a.rng).state;
       return pass(record(lit, [{ kind: "fireworks", by: a.by }]), 1, a.now);
     }
+    case "wave": {
+      // Every hand moves on one seat the way play goes: you get the hand of whoever plays before you.
+      const hands: Record<string, Card[]> = {};
+      next.players.forEach((p, i) => {
+        hands[next.players[(((i + next.dir) % count) + count) % count].id] = next.hands[p.id] ?? [];
+      });
+      // Like a Switch, nobody can be caught for a count they did not choose.
+      return pass(record({ ...next, hands, open: null }, [{ kind: "wave", by: a.by }]), 1, a.now);
+    }
+    case "again":
+      // The same player goes again, with a fresh clock and a fresh chance to draw.
+      return record({ ...next, drew: null, draws: 0, rang: null, turnAt: a.now }, [{ kind: "again", by: a.by }]);
     default:
       return pass(next, 1, a.now);
   }
@@ -364,26 +389,36 @@ function skipNext(state: KitState, now: number): KitState {
   return pass(record(state, [{ kind: "skipped", by: victim }]), 2, now);
 }
 
-/** Draws one card, or takes the stacked pile. A playable card just drawn may still go down. */
+/**
+ * Draws one card, as often in a turn as the player likes, or takes the
+ * stacked pile. After drawing they may play any card that fits, or stop.
+ */
 function draw(state: KitState, by: string, now: number, rng: Rng): KitState {
   const me = onTurn(state);
-  if (!me || me.id !== by || state.drew != null) return state;
+  if (!me || me.id !== by) return state;
   const open = closeOpen(state, by);
   if (state.pending > 0) {
     const taken = drawCards(open, by, state.pending, rng).state;
     return pass(record({ ...taken, pending: 0 }, [{ kind: "take", by, count: state.pending }]), 1, now);
   }
   const { state: after, cards } = drawCards(open, by, 1, rng);
-  const card = cards[0];
-  const drawn = record(after, [{ kind: "draw", by, count: cards.length }]);
-  if (card && canPlay(tableTop(drawn), drawn.hands[by], card, card.id)) return { ...drawn, drew: card.id };
-  return pass(drawn, 1, now);
+  // Nothing left anywhere to draw: the turn simply ends.
+  if (!cards.length) return pass(record(open, [{ kind: "keep", by }]), 1, now);
+  const draws = (state.draws ?? 0) + 1;
+  // One line in the log for a whole run of draws.
+  const last = after.log.at(-1);
+  const log = draws > 1 && last?.kind === "draw" && last.by === by ? after.log.slice(0, -1) : after.log;
+  // Each card drawn gives a fresh clock, so taking many is never a race.
+  return record({ ...after, log, drew: cards[0].id, draws, turnAt: now }, [{ kind: "draw", by, count: 1, total: draws }]);
 }
 
+/** Stops after drawing and ends the turn. Without drawing first that is only allowed when nothing is left to draw. */
 function keep(state: KitState, by: string, now: number): KitState {
   const me = onTurn(state);
-  if (!me || me.id !== by || state.drew == null) return state;
-  return pass(record(closeOpen(state, by), [{ kind: "keep", by }]), 1, now);
+  if (!me || me.id !== by) return state;
+  const stuck = drawable(state) === 0;
+  if (!stuck && (state.pending > 0 || !((state.draws ?? 0) > 0))) return state;
+  return pass(record({ ...closeOpen(state, by), pending: 0 }, [{ kind: "keep", by }]), 1, now);
 }
 
 /** Ringing on turn with two cards announces the last one; ringing late still counts if nobody caught you. */
@@ -401,15 +436,15 @@ function caught(state: KitState, by: string, rng: Rng): KitState {
   return record(drawn, [{ kind: "caught", by, target }]);
 }
 
-/** The clock ran out: a stacked pile is taken, a drawn card is kept, otherwise one card is drawn. */
+/** The clock ran out: a stacked pile is taken, cards already drawn are kept, otherwise one card is drawn. */
 function timeout(state: KitState, now: number, rng: Rng): KitState {
   const me = onTurn(state);
   if (!me) return state;
   const late = record(closeOpen(state, me.id), [{ kind: "late", by: me.id }]);
-  if (state.drew != null) return keep(late, me.id, now);
+  if ((state.draws ?? 0) > 0) return pass(late, 1, now);
   const drawn = draw(late, me.id, now, rng);
   // A card drawn on a late turn is kept.
-  return drawn.drew != null ? pass(drawn, 1, now) : drawn;
+  return drawn.draws > 0 ? pass(drawn, 1, now) : drawn;
 }
 
 function sit(state: KitState, player: KitPlayer): KitState {
@@ -446,21 +481,22 @@ export function kitReducer(state: KitState, action: KitAction): KitState {
 
 export type PublicKit = Omit<KitState, "hands" | "deck" | "pile" | "drew"> & {
   counts: Record<string, number>;
+  /** Cards that could still be drawn. */
   deckCount: number;
   /** The top few played cards. */
   pile: Card[];
-  /** The player on turn drew a card they may still play. */
-  drew: boolean;
 };
 
 export function publicKit(state: KitState): PublicKit {
   const { hands, deck, pile, drew, ...rest } = state;
+  // Which card was drawn last is the drawer's alone; everyone sees how many they drew.
+  void drew;
   return {
     ...rest,
+    draws: state.draws ?? 0,
     counts: Object.fromEntries(state.players.map((p) => [p.id, hands[p.id]?.length ?? 0])),
-    deckCount: deck.length,
-    pile: pile.slice(-3),
-    drew: drew != null,
+    deckCount: drawable({ deck, pile }),
+    pile: pile.slice(-6),
   };
 }
 

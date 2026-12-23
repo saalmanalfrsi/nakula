@@ -102,8 +102,8 @@ function arc(from: Pose, to: Pose, rise: number): Keyframe[] {
   return [{ transform: poseCss(from) }, { transform: poseCss(mid), offset: 0.45 }, { transform: poseCss(to) }];
 }
 
-/** A card on the pile. The newest one is tossed in from whoever played it. */
-function PileCard({ sc, card, height, from, under }: { sc: Scene; card: Card; height: number; from: Pose | null; under: boolean }) {
+/** A card on the pile. The newest ones are tossed in from whoever played them, `lag` seconds apart. */
+function PileCard({ sc, card, height, from, under, lag }: { sc: Scene; card: Card; height: number; from: Pose | null; under: boolean; lag: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const rest = restOf(sc, card, height);
   const start = useRef(from);
@@ -111,7 +111,7 @@ function PileCard({ sc, card, height, from, under }: { sc: Scene; card: Card; he
     const el = ref.current;
     const f = start.current;
     if (!el || !f) return;
-    el.animate(arc(f, rest, sc.R * 0.35), { duration: 560, easing: "cubic-bezier(.3,.7,.3,1)" });
+    el.animate(arc(f, rest, sc.R * 0.35), { duration: 560, delay: lag * 1000, easing: "cubic-bezier(.3,.7,.3,1)", fill: "backwards" });
     // Only the first placing flies.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -206,19 +206,23 @@ export function Stage({
   pile: Card[];
   color: Color;
   dir: 1 | -1;
-  /** Where the newest card on the pile came from, the first time it is shown. */
+  /** Where a card just played came from, the first time it is shown; null for the rest. */
   newest: (card: Card) => Pose | null;
   flights: Flying[];
   onFlown: (key: string) => void;
   deck: React.ReactNode;
 }) {
   const shown = pile.slice(-6);
+  // A Fan lays several cards at once: they go down one after another, the Fan itself last.
+  let flying = 0;
   return (
     <div className="kit-stage" aria-hidden={false}>
       <Cloth sc={sc} color={color} dir={dir} />
-      {shown.map((c, i) => (
-        <PileCard key={c.id} sc={sc} card={c} height={0.6 + i * 0.7} under={i < shown.length - 1} from={i === shown.length - 1 ? newest(c) : null} />
-      ))}
+      {shown.map((c, i) => {
+        const from = newest(c);
+        const lag = from ? flying++ * 0.09 : 0;
+        return <PileCard key={c.id} sc={sc} card={c} height={0.6 + i * 0.7} under={i < shown.length - 1} from={from} lag={lag} />;
+      })}
       {deck}
       {flights.map((f) => (
         <Flight key={f.key} sc={sc} f={f} onDone={onFlown} />

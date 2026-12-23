@@ -132,7 +132,7 @@ export const TOURS = defineCopy<Record<GameId, GameTour>>({
       table: [
         { target: "pile", title: "The top card", body: "Match its color, number or sign. The mat under it shows the color in force, and the fox fires circle the way the turns go." },
         { target: "hand", title: "Your cards", body: "Cards that fit stand taller on your turn. Tap one to play it." },
-        { target: "deck", title: "Nothing fits?", body: "Tap the deck to draw one. If it fits, you may play it at once." },
+        { target: "deck", title: "The deck", body: "Tap it to draw, as often as you like. Then play a card that fits, or tap Done." },
         { target: "bell", title: "The bell", body: "Two cards left on your turn? Ring before you play. When someone else forgets, ring to catch them." },
       ],
     },
@@ -243,7 +243,7 @@ export const TOURS = defineCopy<Record<GameId, GameTour>>({
       table: [
         { target: "pile", title: "Kartu teratas", body: "Cocokkan warna, angka, atau simbolnya. Alas di bawahnya menunjukkan warna yang berlaku, dan api rubah berputar searah giliran." },
         { target: "hand", title: "Kartumu", body: "Saat giliranmu, kartu yang cocok berdiri lebih tinggi. Ketuk untuk memainkannya." },
-        { target: "deck", title: "Tidak ada yang cocok?", body: "Ketuk tumpukan untuk mengambil satu. Kalau cocok, boleh langsung dimainkan." },
+        { target: "deck", title: "Tumpukan", body: "Ketuk untuk mengambil kartu, sesering yang kamu mau. Lalu mainkan yang cocok, atau ketuk Selesai." },
         { target: "bell", title: "Lonceng", body: "Tinggal dua kartu saat giliranmu? Bunyikan sebelum bermain. Kalau ada yang lupa, bunyikan untuk menangkapnya." },
       ],
     },

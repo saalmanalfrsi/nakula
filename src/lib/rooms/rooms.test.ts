@@ -235,7 +235,10 @@ describe("codebreakers in a room", () => {
 
   it("gives the next game new Spymasters", () => {
     let room = started("codebreakers");
-    const spies = () => stateOf(room, "codebreakers").players.filter((p) => p.role === "spymaster").map((p) => p.id);
+    const spies = () =>
+      stateOf(room, "codebreakers")
+        .players.filter((p) => p.role === "spymaster")
+        .map((p) => p.id);
     const first = spies();
     const game = stateOf(room, "codebreakers");
     const team = game.currentTeam;
@@ -339,7 +342,7 @@ describe("kitsune in a room", () => {
   /** A person on their own phone: what the view shows, and nothing else. */
   const person = (room: Room, id: string): Room => {
     const v = see(room, id, "kitsune");
-    const move = botMove({ me: id, hand: v.hand ?? [], drew: v.drew, table: v.pub }, rng);
+    const move = botMove({ me: id, hand: v.hand ?? [], table: v.pub }, rng);
     if (move.type === "play") {
       if (move.bell) room = play(room, id, { type: "bell" });
       return play(room, id, { type: "card", card: move.card, color: move.color, target: move.target });
@@ -394,6 +397,29 @@ describe("kitsune in a room", () => {
     expect(over.pub.phase.kind).toBe("over");
     expect(over.full).not.toBeNull();
     expect(over.wake).toBeNull();
+  });
+
+  it("shows the card just drawn to the one who drew it, and only the count to everyone else", () => {
+    let room = table("kitsune", ["Ayu", "Budi"]);
+    room = op(room, room.members[0].id, { op: "settings", settings: { seats: 2, timer: 30 } });
+    room = op(room, room.members[0].id, { op: "start" });
+    room = wait(room, room.members[0].id);
+    const turn = onTurn(kit(room).state)!.id;
+    const other = room.members.find((m) => m.id !== turn)!.id;
+    room = play(room, turn, { type: "draw" });
+    room = play(room, turn, { type: "draw" });
+    const s = kit(room).state;
+    expect(onTurn(s)!.id).toBe(turn);
+    const mine = see(room, turn, "kitsune");
+    expect(mine.drew).toBe(s.drew);
+    expect(mine.pub.draws).toBe(2);
+    const theirs = see(room, other, "kitsune");
+    expect(theirs.drew).toBeNull();
+    expect(theirs.pub.draws).toBe(2);
+    expect(wire(room, other)).not.toContain(`{"id":${s.drew},`);
+    room = play(room, turn, { type: "keep" });
+    expect(onTurn(kit(room).state)!.id).toBe(other);
+    expect(kit(room).state.hands[turn]).toHaveLength(9);
   });
 
   it("lets the clock play a turn nobody takes, sooner when the phone is gone", () => {

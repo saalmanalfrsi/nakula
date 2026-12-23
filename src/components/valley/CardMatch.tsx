@@ -46,7 +46,7 @@ export function CardMatch() {
 
   const tap = (card: Card) => {
     if (played) return;
-    if (!canPlay(table, hand, card, null)) {
+    if (!canPlay(table, hand, card)) {
       playSound("wrong");
       setMiss(card.id);
       later(() => setMiss(null), 450);

@@ -48,13 +48,12 @@ function rig(state: KitState, hands: Card[][], top: Card, turn = 0): KitState {
 const total = (s: KitState) => s.deck.length + s.pile.length + Object.values(s.hands).reduce((n, h) => n + h.length, 0);
 
 describe("kitsune cards", () => {
-  it("has 116 cards: 27 per color and eight Foxes", () => {
+  it("has 128 cards: 30 per color and eight Foxes", () => {
     const deck = buildDeck();
-    expect(deck).toHaveLength(116);
-    expect(new Set(deck.map((c) => c.id)).size).toBe(116);
-    for (const color of ["red", "gold", "green", "blue"] as const) expect(deck.filter((c) => c.color === color)).toHaveLength(27);
-    expect(deck.filter((c) => c.face === "switch")).toHaveLength(4);
-    expect(deck.filter((c) => c.face === "fireworks")).toHaveLength(4);
+    expect(deck).toHaveLength(128);
+    expect(new Set(deck.map((c) => c.id)).size).toBe(128);
+    for (const color of ["red", "gold", "green", "blue"] as const) expect(deck.filter((c) => c.color === color)).toHaveLength(30);
+    for (const face of ["switch", "fireworks", "wave", "fan", "again"]) expect(deck.filter((c) => c.face === face)).toHaveLength(4);
     expect(deck.filter((c) => c.face === "wild")).toHaveLength(4);
     expect(deck.filter((c) => c.face === "plus4")).toHaveLength(4);
     expect(deck.filter((c) => c.face === 0)).toHaveLength(4);
@@ -66,22 +65,22 @@ describe("kitsune cards", () => {
     for (const p of s.players) expect(s.hands[p.id]).toHaveLength(7);
     expect(typeof s.pile[0].face).toBe("number");
     expect(s.color).toBe(s.pile[0].color);
-    expect(total(s)).toBe(116);
+    expect(total(s)).toBe(128);
   });
 
   it("matches by color or face, and keeps the Fox +4 for when the color is gone", () => {
     const top = card("red", 5);
     const table = { top, color: "red" as Color, pending: 0 };
     const plus4 = card(null, "plus4");
-    expect(canPlay(table, [], card("red", 1), null)).toBe(true);
-    expect(canPlay(table, [], card("blue", 5), null)).toBe(true);
-    expect(canPlay(table, [], card("blue", 6), null)).toBe(false);
-    expect(canPlay(table, [], card(null, "wild"), null)).toBe(true);
-    expect(canPlay(table, [plus4, card("red", 2)], plus4, null)).toBe(false);
-    expect(canPlay(table, [plus4, card("blue", 2)], plus4, null)).toBe(true);
+    expect(canPlay(table, [], card("red", 1))).toBe(true);
+    expect(canPlay(table, [], card("blue", 5))).toBe(true);
+    expect(canPlay(table, [], card("blue", 6))).toBe(false);
+    expect(canPlay(table, [], card(null, "wild"))).toBe(true);
+    expect(canPlay(table, [plus4, card("red", 2)], plus4)).toBe(false);
+    expect(canPlay(table, [plus4, card("blue", 2)], plus4)).toBe(true);
     // A Fox on top asks for the color its player named.
-    expect(canPlay({ top: card(null, "wild"), color: "green", pending: 0 }, [], card("green", 3), null)).toBe(true);
-    expect(canPlay({ top: card(null, "wild"), color: "green", pending: 0 }, [], card("red", 3), null)).toBe(false);
+    expect(canPlay({ top: card(null, "wild"), color: "green", pending: 0 }, [], card("green", 3))).toBe(true);
+    expect(canPlay({ top: card(null, "wild"), color: "green", pending: 0 }, [], card("red", 3))).toBe(false);
   });
 });
 
@@ -121,11 +120,18 @@ describe("kitsune turns", () => {
     expect(s.log.at(-1)).toMatchObject({ kind: "swap", by: "p0", target: "p2" });
     expect(topCard(s)?.face).toBe("switch");
     // Matched by face like any other sign.
-    expect(canPlay(tableTop(s), [], card("blue", "switch"), null)).toBe(true);
+    expect(canPlay(tableTop(s), [], card("blue", "switch"))).toBe(true);
   });
 
   it("trades with the only other player without asking, and wins outright as the last card", () => {
-    let s = rig(dealt(2), [[card("red", 1), card("red", "switch")], [card("blue", 1), card("blue", 2), card("blue", 3)]], card("red", 3));
+    let s = rig(
+      dealt(2),
+      [
+        [card("red", 1), card("red", "switch")],
+        [card("blue", 1), card("blue", 2), card("blue", 3)],
+      ],
+      card("red", 3),
+    );
     s = kitReducer(s, { type: "play", by: "p0", card: s.hands.p0[1].id, now: 1, rng });
     expect(s.hands.p0).toHaveLength(3);
     expect(s.hands.p1).toHaveLength(1);
@@ -144,6 +150,57 @@ describe("kitsune turns", () => {
     expect(s.players.map((p) => s.hands[p.id].length)).toEqual([before[0] - 1, before[1] + 1, before[2] + 1, before[3] + 1]);
     expect(s.turn).toBe(1);
     expect(s.log.at(-1)).toMatchObject({ kind: "fireworks", by: "p0" });
+  });
+
+  it("passes every hand on one seat the way play goes with a Wave", () => {
+    const hands = [[card("red", 1), card("red", "wave")], [card("blue", 1), card("blue", 2)], [card("gold", 3)], [card("green", 4), card("green", 5), card("green", 6)]];
+    const s = rig(dealt(4), hands, card("red", 3));
+    const w = kitReducer(s, { type: "play", by: "p0", card: hands[0][1].id, now: 1, rng });
+    expect(w.hands.p1).toEqual([hands[0][0]]);
+    expect(w.hands.p2).toEqual(hands[1]);
+    expect(w.hands.p3).toEqual(hands[2]);
+    expect(w.hands.p0).toEqual(hands[3]);
+    expect(w.turn).toBe(1);
+    expect(w.log.at(-1)).toMatchObject({ kind: "wave", by: "p0" });
+    // Down to one card through a Wave: nobody can be caught for it.
+    expect(w.open).toBeNull();
+    // Played the other way round, hands go the other way.
+    const back = kitReducer({ ...s, dir: -1 }, { type: "play", by: "p0", card: hands[0][1].id, now: 1, rng });
+    expect(back.hands.p3).toEqual([hands[0][0]]);
+    expect(back.hands.p0).toEqual(hands[1]);
+    expect(back.turn).toBe(3);
+  });
+
+  it("lays down every number of its color with a Fan", () => {
+    const fan = card("red", "fan");
+    const mine = [card("red", 2), fan, card("blue", 4), card("red", 7), card("red", "skip")];
+    const s = rig(dealt(4), [mine], card("gold", "fan"));
+    const f = kitReducer(s, { type: "play", by: "p0", card: fan.id, now: 1, rng });
+    expect(f.hands.p0.map((c) => c.id)).toEqual([mine[2].id, mine[4].id]);
+    expect(f.pile.slice(-3).map((c) => c.id)).toEqual([mine[0].id, mine[3].id, fan.id]);
+    expect(topCard(f)).toEqual(fan);
+    expect(f.color).toBe("red");
+    expect(f.turn).toBe(1);
+    expect(f.log.at(-1)).toMatchObject({ kind: "play", card: fan, also: [mine[0], mine[3]] });
+    // Shedding down to one card all at once gives no chance to ring, so nobody can catch it.
+    const three = rig(dealt(4), [[fan, card("red", 5), card("blue", 4)]], card("red", 3));
+    expect(kitReducer(three, { type: "play", by: "p0", card: fan.id, now: 1, rng }).open).toBeNull();
+    // And it can win outright.
+    const all = rig(dealt(4), [[fan, card("red", 5), card("red", 6)]], card("red", 3));
+    expect(kitReducer(all, { type: "play", by: "p0", card: fan.id, now: 1, rng }).phase).toEqual({ kind: "over", winner: "p0", at: 1 });
+  });
+
+  it("gives the same player another turn with Again", () => {
+    const again = card("red", "again");
+    const s = rig(dealt(4), [[again, card("red", 1), card("blue", 2)]], card("red", 3));
+    const a = kitReducer({ ...s, turnAt: 0 }, { type: "play", by: "p0", card: again.id, now: 7, rng });
+    expect(a.turn).toBe(0);
+    expect(a.turnAt).toBe(7);
+    expect(a.log.at(-1)).toMatchObject({ kind: "again", by: "p0" });
+    const b = kitReducer(a, { type: "play", by: "p0", card: s.hands.p0[1].id, now: 8, rng });
+    expect(b.turn).toBe(1);
+    // Matched by face like any other sign.
+    expect(canPlay({ top: again, color: "red", pending: 0 }, [], card("green", "again"))).toBe(true);
   });
 
   it("turning around with two players works like a skip", () => {
@@ -168,32 +225,81 @@ describe("kitsune turns", () => {
     expect(kitReducer(s, { type: "play", by: "p0", card: 9999, now: 1, rng })).toBe(s);
   });
 
-  it("lets a fitting card just drawn go down, and nothing else", () => {
+  it("draws as many cards as the player likes, one at a time, and stays on turn", () => {
     const s0 = rig(dealt(4), [[card("blue", 1)]], card("red", 3));
-    const s = { ...s0, deck: [card("red", 8), ...s0.deck] };
-    const drawn = kitReducer(s, { type: "draw", by: "p0", now: 1, rng });
-    expect(drawn.drew).toBe(s.deck[0].id);
-    expect(playable(drawn, "p0").map((c) => c.id)).toEqual([s.deck[0].id]);
-    expect(publicKit(drawn).drew).toBe(true);
-    const kept = kitReducer(drawn, { type: "keep", by: "p0", now: 2 });
-    expect(kept.turn).toBe(1);
-    expect(kept.hands.p0).toHaveLength(2);
-    const played = kitReducer(drawn, { type: "play", by: "p0", card: s.deck[0].id, now: 2, rng });
-    expect(played.hands.p0).toHaveLength(1);
+    const s = { ...s0, deck: [card("green", 8), card("gold", 2), card("red", 8), ...s0.deck] };
+    let d = kitReducer(s, { type: "draw", by: "p0", now: 1, rng });
+    expect(d.turn).toBe(0);
+    expect(d.drew).toBe(s.deck[0].id);
+    expect(playable(d, "p0")).toEqual([]);
+    d = kitReducer(d, { type: "draw", by: "p0", now: 2, rng });
+    d = kitReducer(d, { type: "draw", by: "p0", now: 3, rng });
+    expect(d.turn).toBe(0);
+    expect(d.hands.p0).toHaveLength(4);
+    expect(d.draws).toBe(3);
+    expect(d.drew).toBe(s.deck[2].id);
+    // Each card drawn restarts the clock.
+    expect(d.turnAt).toBe(3);
+    // A run of draws is one line in the log, with the count so far.
+    expect(d.log.filter((e) => e.kind === "draw")).toEqual([expect.objectContaining({ kind: "draw", by: "p0", total: 3 })]);
+    // Everyone sees how many were drawn; which card came last is the drawer's alone.
+    const pub = publicKit(d);
+    expect(pub.draws).toBe(3);
+    expect("drew" in pub).toBe(false);
+    expect(playable(d, "p0").map((c) => c.id)).toEqual([s.deck[2].id]);
+    const played = kitReducer(d, { type: "play", by: "p0", card: s.deck[2].id, now: 4, rng });
+    expect(played.hands.p0).toHaveLength(3);
+    expect(played.turn).toBe(1);
+    expect(played.draws).toBe(0);
+    expect(played.drew).toBeNull();
   });
 
-  it("passes the turn after drawing a card that does not fit", () => {
+  it("may still play a card held from before drawing", () => {
+    const s0 = rig(dealt(4), [[card("red", 1), card("blue", 2)]], card("red", 3));
+    const d = kitReducer({ ...s0, deck: [card("green", 8), ...s0.deck] }, { type: "draw", by: "p0", now: 1, rng });
+    const played = kitReducer(d, { type: "play", by: "p0", card: s0.hands.p0[0].id, now: 2, rng });
+    expect(played.hands.p0.map((c) => c.face)).toEqual([2, 8]);
+    expect(played.turn).toBe(1);
+  });
+
+  it("stops only after drawing, keeping every card drawn", () => {
     const s0 = rig(dealt(4), [[card("blue", 1)]], card("red", 3));
-    const s = kitReducer({ ...s0, deck: [card("green", 8), ...s0.deck] }, { type: "draw", by: "p0", now: 1, rng });
-    expect(s.drew).toBeNull();
-    expect(s.turn).toBe(1);
+    expect(kitReducer(s0, { type: "keep", by: "p0", now: 1 })).toBe(s0);
+    let d = kitReducer(s0, { type: "draw", by: "p0", now: 1, rng });
+    d = kitReducer(d, { type: "draw", by: "p0", now: 2, rng });
+    expect(kitReducer(d, { type: "keep", by: "p1", now: 3 })).toBe(d);
+    const done = kitReducer(d, { type: "keep", by: "p0", now: 3 });
+    expect(done.turn).toBe(1);
+    expect(done.hands.p0).toHaveLength(3);
+    expect(done.draws).toBe(0);
+    expect(done.log.at(-1)).toMatchObject({ kind: "keep", by: "p0" });
+  });
+
+  it("ends the turn when nothing at all is left to draw", () => {
+    const s0 = rig(dealt(4), [[card("blue", 1)]], card("red", 3));
+    const bare = { ...s0, deck: [] };
+    expect(publicKit(bare).deckCount).toBe(0);
+    const stopped = kitReducer(bare, { type: "keep", by: "p0", now: 1 });
+    expect(stopped.turn).toBe(1);
+    const tried = kitReducer(bare, { type: "draw", by: "p0", now: 1, rng });
+    expect(tried.turn).toBe(1);
+    expect(tried.hands.p0).toHaveLength(1);
+  });
+
+  it("keeps the cards drawn when the clock runs out", () => {
+    const s0 = rig(dealt(4), [[card("blue", 1)]], card("red", 3));
+    let d = kitReducer(s0, { type: "draw", by: "p0", now: 1, rng });
+    d = kitReducer(d, { type: "draw", by: "p0", now: 2, rng });
+    const late = kitReducer(d, { type: "timeout", now: 30, rng });
+    expect(late.hands.p0).toHaveLength(3);
+    expect(late.turn).toBe(1);
   });
 
   it("stacks draw cards when the table plays that way", () => {
     let s = rig(dealt(3, { stack: true }), [[card("red", 1), card("red", "plus2")], [card("blue", 1), card("blue", "plus2")], [card("green", 1)]], card("red", 3));
     s = kitReducer(s, { type: "play", by: "p0", card: s.hands.p0[1].id, now: 1, rng });
     expect(s.pending).toBe(2);
-    expect(canPlay(tableTop(s), s.hands.p1, s.hands.p1[0], null)).toBe(false);
+    expect(canPlay(tableTop(s), s.hands.p1, s.hands.p1[0])).toBe(false);
     s = kitReducer(s, { type: "play", by: "p1", card: s.hands.p1[1].id, now: 2, rng });
     expect(s.pending).toBe(4);
     const before = s.hands.p2.length;
@@ -212,7 +318,7 @@ describe("kitsune turns", () => {
     expect(s.deck).toHaveLength(1);
   });
 
-  it("runs the clock out with one drawn card", () => {
+  it("runs the clock out with one drawn card when nothing was drawn yet", () => {
     const s = rig(dealt(4), [[card("red", 1)]], card("red", 3));
     const late = kitReducer(s, { type: "timeout", now: 5, rng });
     expect(late.hands.p0).toHaveLength(2);
@@ -259,7 +365,7 @@ describe("kitsune bell", () => {
 });
 
 describe("kitsune seats played by the table", () => {
-  const sightOf = (s: KitState, id: string): BotSight => ({ me: id, hand: s.hands[id], drew: onTurn(s)?.id === id ? s.drew : null, table: publicKit(s) });
+  const sightOf = (s: KitState, id: string): BotSight => ({ me: id, hand: s.hands[id], table: publicKit(s) });
 
   it("only sees its own hand and the public table", () => {
     const s = dealt(4);
@@ -281,11 +387,66 @@ describe("kitsune seats played by the table", () => {
 
   it("trades with whoever holds the fewest cards, and never into a bigger hand", () => {
     const base = dealt(4);
-    const good = rig(base, [[card("red", 1), card("blue", 2), card("blue", 5), card("green", 7), card("red", "switch")], [card("gold", 1), card("gold", 2), card("gold", 4)], [card("gold", 3)], [card("gold", 5), card("gold", 6)]], card("red", 3));
+    const good = rig(
+      base,
+      [
+        [card("red", 1), card("blue", 2), card("blue", 5), card("green", 7), card("red", "switch")],
+        [card("gold", 1), card("gold", 2), card("gold", 4)],
+        [card("gold", 3)],
+        [card("gold", 5), card("gold", 6)],
+      ],
+      card("red", 3),
+    );
     expect(botMove(sightOf(good, "p0"), mulberry32(3))).toMatchObject({ type: "play", card: good.hands.p0[4].id, target: "p2" });
     // Only a Switch fits, but every other hand is bigger: it draws instead.
-    const bad = rig(base, [[card("blue", 2), card("red", "switch")], [card("gold", 1), card("gold", 2), card("gold", 4)], [card("gold", 3), card("gold", 7)], [card("gold", 5), card("gold", 6)]], card("red", 3));
+    const bad = rig(
+      base,
+      [
+        [card("blue", 2), card("red", "switch")],
+        [card("gold", 1), card("gold", 2), card("gold", 4)],
+        [card("gold", 3), card("gold", 7)],
+        [card("gold", 5), card("gold", 6)],
+      ],
+      card("red", 3),
+    );
     for (let seed = 1; seed < 20; seed++) expect(botMove(sightOf(bad, "p0"), mulberry32(seed))).toEqual({ type: "draw" });
+  });
+
+  it("draws on for a while when nothing fits, then stops", () => {
+    const s = rig(dealt(4), [[card("blue", 2), card("gold", 5)]], card("red", 3));
+    // Nothing drawn yet: it always draws first.
+    for (let seed = 1; seed < 20; seed++) expect(botMove(sightOf(s, "p0"), mulberry32(seed))).toEqual({ type: "draw" });
+    const moves = (draws: number) => Array.from({ length: 200 }, (_, seed) => botMove(sightOf({ ...s, draws }, "p0"), mulberry32(seed)).type);
+    const early = moves(1).filter((t) => t === "draw").length;
+    const late = moves(7).filter((t) => t === "draw").length;
+    expect(early).toBeGreaterThan(late);
+    expect(moves(1)).toContain("keep");
+    // With nothing left to draw it stops.
+    const bare = { ...s, deck: [], draws: 1 };
+    for (let seed = 1; seed < 20; seed++) expect(botMove(sightOf(bare, "p0"), mulberry32(seed))).toEqual({ type: "keep" });
+  });
+
+  it("plays a card that fits after drawing it", () => {
+    const s = { ...rig(dealt(4), [[card("blue", 2), card("red", 8)]], card("red", 3)), draws: 2 };
+    const plays = Array.from({ length: 50 }, (_, seed) => botMove(sightOf(s, "p0"), mulberry32(seed)));
+    expect(plays.every((m) => m.type === "play" && m.card === s.hands.p0[1].id)).toBe(true);
+  });
+
+  it("sends a Wave on only when the hand it gets is smaller", () => {
+    const wave = card("red", "wave");
+    const mine = [wave, card("blue", 2), card("gold", 5), card("blue", 7), card("green", 1)];
+    // The player before it is p3: two cards against the four it would give.
+    const good = rig(dealt(4), [mine, [card("gold", 1)], [card("gold", 2)], [card("gold", 3), card("gold", 4)]], card("red", 3));
+    expect(botMove(sightOf(good, "p0"), mulberry32(2))).toMatchObject({ type: "play", card: wave.id });
+    const bad = rig(dealt(4), [mine, [card("gold", 1)], [card("gold", 2)], Array.from({ length: 9 }, (_, i) => card("gold", i))], card("red", 3));
+    for (let seed = 1; seed < 20; seed++) expect(botMove(sightOf(bad, "p0"), mulberry32(seed))).toEqual({ type: "draw" });
+  });
+
+  it("likes a Fan that sheds many cards", () => {
+    const fan = card("red", "fan");
+    const s = rig(dealt(4), [[card("red", 2), card("red", 5), card("red", 7), fan, card("blue", 3)]], card("red", 3));
+    const picks = Array.from({ length: 30 }, (_, seed) => botMove(sightOf(s, "p0"), mulberry32(seed)));
+    expect(picks.filter((m) => m.type === "play" && m.card === fan.id).length).toBeGreaterThan(20);
   });
 
   it("finishes hundreds of games without an illegal move or a lost card", () => {
@@ -311,7 +472,7 @@ describe("kitsune seats played by the table", () => {
         else s = kitReducer(s, { type: "draw", by: me, now: moves, rng: r });
         expect(s).not.toBe(before);
         if (s.open && r() < 0.3) s = kitReducer(s, { type: "catch", by: s.players.find((p) => p.id !== s.open)!.id, rng: r });
-        expect(total(s)).toBe(116);
+        expect(total(s)).toBe(128);
         moves++;
       }
       expect(s.phase.kind).toBe("over");

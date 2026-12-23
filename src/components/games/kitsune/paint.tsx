@@ -11,6 +11,13 @@ import { ASANOHA_PATH } from "@/components/art/asanoha";
 
 export const SUIT_LAC = { red: "#cf3a40", gold: "#e6a72c", green: "#33925a", blue: "#2c5db2" } as const;
 
+/** The dark edge of each lacquer, where night meets it in the window of a special card. */
+export const SUIT_DEEP = { red: "#701321", gold: "#7c4c05", green: "#11472a", blue: "#10285e" } as const;
+
+/** The bell shaped window of a special card, on the 100 by 140 card. */
+export const CARD_WINDOW =
+  "M21 112Q17 112 17 108V60C17 53 21 50 26 46C34 40 41 36 45.5 29.5C47.5 26.6 48.8 24.4 50 22C51.2 24.4 52.5 26.6 54.5 29.5C59 36 66 40 74 46C79 50 83 53 83 60V108Q83 112 79 112Z";
+
 /** Tortoise shell: pointy hexagons, one per tile plus the edge into the next row. */
 const KIKKO = "M4.33 0L8.66 2.5V7.5L4.33 10L0 7.5V2.5ZM4.33 10V15";
 
@@ -91,6 +98,22 @@ export function KitPaint() {
         <stop offset="1" stopColor="#120a16" />
       </radialGradient>
 
+      {/* The night seen through the window of a special card, deepening into its color. */}
+      {Object.entries(SUIT_DEEP).map(([c, deep]) => (
+        <linearGradient key={c} id={`nk-night-${c}`} x1="0" y1="0" x2=".25" y2="1">
+          <stop offset="0" stopColor="#0a0614" />
+          <stop offset=".5" stopColor="#140b22" />
+          <stop offset="1" stopColor={deep} />
+        </linearGradient>
+      ))}
+      <clipPath id="nk-card-window">
+        <path d={CARD_WINDOW} />
+      </clipPath>
+      <linearGradient id="nk-wood" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stopColor="#3a2214" />
+        <stop offset=".5" stopColor="#7a4a28" />
+        <stop offset="1" stopColor="#3a2214" />
+      </linearGradient>
       {/* Soft light round a fox fire, one for each color. */}
       {Object.entries(SUIT_LAC).map(([c, lac]) => (
         <radialGradient key={c} id={`nk-halo-${c}`}>

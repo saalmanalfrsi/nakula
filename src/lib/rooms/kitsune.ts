@@ -65,7 +65,7 @@ export interface KitView {
   pub: ReturnType<typeof publicKit>;
   /** My cards, or null for someone who only watches. */
   hand: Card[] | null;
-  /** The card I just drew and may still play. */
+  /** The card I drew last, shown as new in my hand. */
   drew: number | null;
   /** Every hand, once the game is over. */
   full: Record<string, Card[]> | null;
@@ -175,7 +175,7 @@ export function kitLeave(play: KitPlay, room: Pick<Room, "lang">, id: string, rn
 
 /** Exactly what a person in this seat could see. */
 function sightOf(state: KitState, id: string): BotSight {
-  return { me: id, hand: state.hands[id] ?? [], drew: onTurn(state)?.id === id ? state.drew : null, table: publicKit(state) };
+  return { me: id, hand: state.hands[id] ?? [], table: publicKit(state) };
 }
 
 /** Decides what the table's seats do next after a change. */
@@ -221,7 +221,11 @@ function carryOut(state: KitState, plan: Plan, rng: Rng, now: number): KitState 
         const played = kitReducer(rung, { type: "play", by: plan.by, card: move.card, color: move.color, target: move.target, now, rng });
         if (played !== rung) return played;
       }
-      if (move.type === "keep" || state.drew != null) return kitReducer(state, { type: "keep", by: plan.by, now });
+      if (move.type === "keep") {
+        const kept = kitReducer(state, { type: "keep", by: plan.by, now });
+        if (kept !== state) return kept;
+      }
+      // A plan the table no longer allows falls back on drawing, which always moves the game on.
       return kitReducer(state, { type: "draw", by: plan.by, now, rng });
     }
   }

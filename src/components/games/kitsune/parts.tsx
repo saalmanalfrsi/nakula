@@ -23,8 +23,9 @@ export const PLAY_COPY = defineCopy({
     yourTurn: "Your turn",
     turnOf: (name: string) => `${name}'s turn`,
     draw: "Draw",
+    drawMore: "Draw again",
     take: (n: number) => `Draw ${n}`,
-    keep: "Keep it",
+    done: "Done",
     pick: "Pick the next color",
     cancel: "Cancel",
     ring: "Ring",
@@ -41,7 +42,7 @@ export const PLAY_COPY = defineCopy({
     ev: {
       draw: (who: string, me: boolean, n: number) => (me ? `You draw ${n}` : `${who} draws ${n}`),
       take: (who: string, me: boolean, n: number) => (me ? `You draw ${n}` : `${who} draws ${n}`),
-      keep: (who: string, me: boolean) => (me ? "You keep the card" : `${who} keeps the card`),
+      keep: (who: string, me: boolean) => (me ? "You are done" : `${who} is done`),
       skipped: (who: string, me: boolean) => (me ? "You are skipped" : `${who} is skipped`),
       bell: (who: string, me: boolean) => (me ? "You ring the bell" : `${who} rings the bell`),
       caught: (who: string, target: string) => `${who} caught ${target}`,
@@ -51,6 +52,9 @@ export const PLAY_COPY = defineCopy({
       turned: "The order turns around",
       swap: (who: string, me: boolean, target: string) => (me ? `You swap hands with ${target}` : `${who} swaps hands with ${target}`),
       fireworks: (who: string, me: boolean) => (me ? "Fireworks! Everyone else draws one" : `Fireworks from ${who}! Everyone else draws one`),
+      wave: "Wave! Every hand moves on one seat",
+      again: (who: string, me: boolean) => (me ? "You go again" : `${who} goes again`),
+      fan: (who: string, me: boolean, n: number) => (me ? `Your Fan lays down ${n} more` : `${who}'s Fan lays down ${n} more`),
     },
   },
   id: {
@@ -63,8 +67,9 @@ export const PLAY_COPY = defineCopy({
     yourTurn: "Giliranmu",
     turnOf: (name: string) => `Giliran ${name}`,
     draw: "Ambil",
+    drawMore: "Ambil lagi",
     take: (n: number) => `Ambil ${n}`,
-    keep: "Simpan",
+    done: "Selesai",
     pick: "Pilih warna berikutnya",
     cancel: "Batal",
     ring: "Bunyikan",
@@ -81,7 +86,7 @@ export const PLAY_COPY = defineCopy({
     ev: {
       draw: (who: string, me: boolean, n: number) => (me ? `Kamu ambil ${n}` : `${who} ambil ${n}`),
       take: (who: string, me: boolean, n: number) => (me ? `Kamu ambil ${n}` : `${who} ambil ${n}`),
-      keep: (who: string, me: boolean) => (me ? "Kamu simpan kartunya" : `${who} simpan kartunya`),
+      keep: (who: string, me: boolean) => (me ? "Kamu selesai" : `${who} selesai`),
       skipped: (who: string, me: boolean) => (me ? "Giliranmu dilewati" : `${who} dilewati`),
       bell: (who: string, me: boolean) => (me ? "Kamu bunyikan lonceng" : `${who} bunyikan lonceng`),
       caught: (who: string, target: string) => `${who} menangkap ${target}`,
@@ -91,6 +96,9 @@ export const PLAY_COPY = defineCopy({
       turned: "Arah giliran berbalik",
       swap: (who: string, _me: boolean, target: string) => `${who} tukar kartu dengan ${target}`,
       fireworks: (who: string, me: boolean) => (me ? "Kembang api! Yang lain ambil satu" : `Kembang api dari ${who}! Yang lain ambil satu`),
+      wave: "Ombak! Semua kartu pindah satu kursi",
+      again: (who: string, me: boolean) => (me ? "Kamu jalan lagi" : `${who} jalan lagi`),
+      fan: (who: string, me: boolean, n: number) => (me ? `Kipasmu ikut menurunkan ${n} kartu` : `Kipas ${who} ikut menurunkan ${n} kartu`),
     },
   },
 });
@@ -123,7 +131,7 @@ export function useEventLine(): (e: KitEvent, nameOf: (id: string) => string, me
     const mine = e.by === me;
     switch (e.kind) {
       case "draw":
-        return t.ev.draw(who, mine, e.count);
+        return t.ev.draw(who, mine, e.total ?? e.count);
       case "take":
         return t.ev.take(who, mine, e.count);
       case "keep":
@@ -138,6 +146,10 @@ export function useEventLine(): (e: KitEvent, nameOf: (id: string) => string, me
         return t.ev.swap(who, mine, e.target === me ? t.you.toLowerCase() : nameOf(e.target));
       case "fireworks":
         return t.ev.fireworks(who, mine);
+      case "wave":
+        return t.ev.wave;
+      case "again":
+        return t.ev.again(who, mine);
       case "late":
         return t.ev.late(who, mine);
       case "sit":
@@ -145,8 +157,10 @@ export function useEventLine(): (e: KitEvent, nameOf: (id: string) => string, me
       case "stand":
         return t.ev.stand(who);
       case "play":
+        if (e.also?.length) return t.ev.fan(who, mine, e.also.length);
         return e.card.face === "turn" ? t.ev.turned : null;
     }
+    return null;
   };
 }
 

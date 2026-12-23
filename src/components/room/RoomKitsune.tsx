@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, type Transition } from "motion/react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CardFace, FOUR, FoxFire, KIT_COPY, Sign, SUIT, useCardName } from "@/components/games/kitsune/cards";
 import { maskId, PLAY_COPY, recordKitsune, useEventLine } from "@/components/games/kitsune/parts";
@@ -174,38 +174,167 @@ const MY_SPOT = (sc: Scene) => ({ x: sc.R * 0.34, z: sc.zc + sc.R * 0.62 });
 
 type Played = Extract<KitEvent, { kind: "play" }>;
 
-/** The sign of a card that changes the game, flaring up over the pile for a moment. */
-function Splash({ played, at, size }: { played: Played | undefined; at: { x: number; y: number }; size: number }) {
+/** The sign of a card that changes the game, flaring up over the pile for a moment. Some cards bring more with them. */
+function Splash({ played, at, size, width }: { played: Played | undefined; at: { x: number; y: number }; size: number; width: number }) {
   const [first] = useState(played?.n ?? 0);
   const fresh = played && played.n > first && typeof played.card.face !== "number" ? played : null;
-  return (
-    <AnimatePresence>
-      {fresh && (
-        <motion.div
-          key={fresh.n}
-          className="kit-splash"
-          style={{ left: at.x - size / 2, top: at.y - size * 0.62, width: size, "--halo": SUIT[fresh.color].deep } as React.CSSProperties}
-          initial={{ opacity: 0, scale: 0.4 }}
-          animate={{ opacity: [0, 1, 1, 0], scale: [0.4, 1.12, 1.2, 1.45] }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 1.15, times: [0, 0.22, 0.62, 1], ease: "easeOut", delay: 0.35 }}
-        >
-          {isWild(fresh.card) ? (
-            <svg viewBox="-50 -50 100 100">
-              <circle r="36" fill="none" stroke={SUIT[fresh.color].lac} strokeWidth="7" />
-              <circle r="29" fill="#0b0615" stroke="#e7c58a" strokeWidth="1.5" />
-              <use href="#nk-kitsune" x="-22" y="-22" width="44" height="44" />
-            </svg>
-          ) : (
-            <svg viewBox="-30 -30 60 60">
-              <Sign face={fresh.card.face} size={40} color="#fff6e6" />
-            </svg>
-          )}
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
+  return <AnimatePresence>{fresh && <SplashOf key={fresh.n} played={fresh} at={at} size={size} width={width} />}</AnimatePresence>;
 }
+
+const FLARE: Transition = { duration: 1.15, times: [0, 0.22, 0.62, 1], ease: "easeOut", delay: 0.35 };
+
+function SplashOf({ played, at, size, width }: { played: Played; at: { x: number; y: number }; size: number; width: number }) {
+  const { card, color } = played;
+  const suit = SUIT[color];
+  const box = { left: at.x - size / 2, top: at.y - size * 0.62, width: size, "--halo": suit.deep } as React.CSSProperties;
+  const sign = (
+    <motion.div
+      className="kit-splash"
+      style={box}
+      initial={{ opacity: 0, scale: 0.4 }}
+      animate={{ opacity: [0, 1, 1, 0], scale: [0.4, 1.12, 1.2, 1.45] }}
+      exit={{ opacity: 0 }}
+      transition={FLARE}
+    >
+      <svg viewBox="-30 -30 60 60">
+        <Sign face={card.face} size={40} color="#fff6e6" />
+      </svg>
+    </motion.div>
+  );
+  if (isWild(card)) {
+    // The Fox: its mask flares up and four fires leap away from it.
+    return (
+      <motion.div
+        className="kit-splash"
+        style={box}
+        initial={{ opacity: 0, scale: 0.4 }}
+        animate={{ opacity: [0, 1, 1, 0], scale: [0.4, 1.1, 1.15, 1.3] }}
+        exit={{ opacity: 0 }}
+        transition={FLARE}
+      >
+        <svg viewBox="-50 -50 100 100">
+          {FOUR.map((c, i) => {
+            const a = (i * Math.PI) / 2 - Math.PI / 4 - Math.PI / 2;
+            return (
+              <motion.g
+                key={c}
+                initial={{ x: Math.cos(a) * 24, y: Math.sin(a) * 24 }}
+                animate={{ x: Math.cos(a) * 46, y: Math.sin(a) * 46 }}
+                transition={{ duration: 0.7, delay: 0.4, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <g transform={`rotate(${(a * 180) / Math.PI + 90})`}>
+                  <FoxFire color={c} />
+                </g>
+              </motion.g>
+            );
+          })}
+          <circle r="36" fill="none" stroke={suit.lac} strokeWidth="7" />
+          <circle r="29" fill="#0b0615" stroke="#e7c58a" strokeWidth="1.5" />
+          <use href="#nk-kitsune" x="-22" y="-22" width="44" height="44" />
+        </svg>
+      </motion.div>
+    );
+  }
+  if (card.face === "wave") {
+    // A wave runs across the table, left to right.
+    const w = width * 0.75;
+    return (
+      <>
+        <motion.svg
+          className="kit-sweep"
+          viewBox="0 0 200 50"
+          preserveAspectRatio="none"
+          style={{ left: 0, top: at.y - size * 0.55, width: w, height: size * 0.75 }}
+          initial={{ x: -w, opacity: 0 }}
+          animate={{ x: width, opacity: [0, 1, 1, 0] }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 1.4, delay: 0.3, ease: [0.45, 0, 0.55, 1] }}
+        >
+          <path d={SWEEP} fill={suit.lac} />
+          <path d={SWEEP_TOP} fill="none" stroke="#fff3e2" strokeWidth="2.2" strokeLinecap="round" />
+        </motion.svg>
+        {sign}
+      </>
+    );
+  }
+  if (card.face === "fan") {
+    // A fan opens over the pile, pleat by pleat.
+    return (
+      <motion.div
+        className="kit-splash kit-bloom"
+        style={box}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: [0, 1, 1, 0] }}
+        exit={{ opacity: 0 }}
+        transition={{ ...FLARE, duration: 1.4 }}
+      >
+        <svg viewBox="-50 -48 100 60">
+          {Array.from({ length: 9 }, (_, i) => (
+            <g key={i} className="kit-bloom-pleat" style={{ "--a": `${-60 + i * 15}deg`, "--k": i } as React.CSSProperties}>
+              <path d="M0 0L0 -12" stroke="#5a3418" strokeWidth="2" />
+              <path d={PLEAT} fill={i % 2 ? "#ecd9b3" : "#fff6e6"} />
+              <path d={PLEAT_EDGE} fill={suit.lac} />
+            </g>
+          ))}
+          <circle r="3.4" fill="url(#nk-gilt)" />
+        </svg>
+      </motion.div>
+    );
+  }
+  if (card.face === "again") {
+    // Rings spread out from the pile while the loop turns once.
+    return (
+      <>
+        <svg className="kit-splash kit-ripple" viewBox="-50 -50 100 100" style={{ ...box, top: at.y - size / 2 }}>
+          {[0, 1, 2].map((i) => (
+            <motion.circle
+              key={i}
+              fill="none"
+              stroke="#fff3e2"
+              strokeWidth="1.6"
+              initial={{ r: 8, opacity: 0 }}
+              animate={{ r: 48, opacity: [0, 0.9, 0] }}
+              transition={{ duration: 1.1, delay: 0.35 + i * 0.22, ease: "easeOut" }}
+            />
+          ))}
+        </svg>
+        <motion.div
+          className="kit-splash"
+          style={box}
+          initial={{ opacity: 0, scale: 0.4, rotate: -200 }}
+          animate={{ opacity: [0, 1, 1, 0], scale: [0.4, 1.12, 1.2, 1.3], rotate: 0 }}
+          exit={{ opacity: 0 }}
+          transition={FLARE}
+        >
+          <svg viewBox="-30 -30 60 60">
+            <Sign face="again" size={40} color="#fff6e6" />
+          </svg>
+        </motion.div>
+      </>
+    );
+  }
+  return sign;
+}
+
+/** The wave that runs across the table, and the foam along its crest. */
+const SWEEP =
+  "M0 46V36C16 33 26 22 40 16C52 11 63 15 62 23C61 28 55 29 54 25C52 30 56 36 66 38C84 41 98 29 112 21C125 14 137 18 135 26C134 31 128 31 128 27C125 32 130 38 140 39C160 41 174 30 186 24C192 21 197 21 200 22V42C186 47 172 40 158 44C142 49 126 41 110 45C94 49 80 42 64 46C48 50 34 43 20 47C12 49 5 48 0 46Z";
+const SWEEP_TOP = "M0 36C16 33 26 22 40 16C52 11 63 15 62 23M66 38C84 41 98 29 112 21C125 14 137 18 135 26M140 39C160 41 174 30 186 24C192 21 197 21 200 22";
+/** One pleat of the fan that opens over the pile, pointing up from its rivet. */
+const PLEAT = (() => {
+  const at = (r: number, deg: number) => {
+    const a = ((deg - 90) * Math.PI) / 180;
+    return `${(r * Math.cos(a)).toFixed(2)} ${(r * Math.sin(a)).toFixed(2)}`;
+  };
+  return `M${at(12, -7.8)}L${at(44, -7.8)}A44 44 0 0 1 ${at(44, 7.8)}L${at(12, 7.8)}Z`;
+})();
+const PLEAT_EDGE = (() => {
+  const at = (r: number, deg: number) => {
+    const a = ((deg - 90) * Math.PI) / 180;
+    return `${(r * Math.cos(a)).toFixed(2)} ${(r * Math.sin(a)).toFixed(2)}`;
+  };
+  return `M${at(37, -7.8)}L${at(44, -7.8)}A44 44 0 0 1 ${at(44, 7.8)}L${at(37, 7.8)}A37 37 0 0 0 ${at(37, -7.8)}Z`;
+})();
 
 interface Stamp {
   key: string;
@@ -546,6 +675,11 @@ function TableRoom() {
     } else if (last.kind === "swap") {
       playSound("swap");
       if (last.target === me.id) haptic([20, 40, 20]);
+    } else if (last.kind === "wave") {
+      playSound("whoosh");
+      haptic([15, 30, 15]);
+    } else if (last.kind === "again") {
+      playSound("select");
     } else if (last.by !== me.id) {
       if (last.kind === "play") playSound("flip");
       else if (last.kind === "bell") playSound("lantern");
@@ -570,6 +704,12 @@ function TableRoom() {
     setBusy(false);
   };
   const choosing = picking?.kind === "target";
+  // A card just drawn may land far along a long hand: bring it into view.
+  useEffect(() => {
+    if (drew == null) return;
+    const id = setTimeout(() => document.querySelector(`[data-hand-card="${drew}"]`)?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" }), 120);
+    return () => clearTimeout(id);
+  }, [drew]);
   useEffect(() => {
     if (!picking) return;
     const close = (e: KeyboardEvent) => e.key === "Escape" && setPicking(null);
@@ -577,7 +717,7 @@ function TableRoom() {
     return () => window.removeEventListener("keydown", close);
   }, [picking]);
   const top = seating ? null : tableTop(pub);
-  const fits = (c: Card) => mine && !!hand && !!top && canPlay(top, hand, c, drew);
+  const fits = (c: Card) => mine && !!hand && !!top && canPlay(top, hand, c);
   const choose = (card: Card) => {
     if (!fits(card) || busy) return;
     if (isWild(card)) {
@@ -596,6 +736,11 @@ function TableRoom() {
     haptic(8);
     void send({ type: "card", card: card.id });
   };
+
+  // Draw as many as you like, then play what fits or stop.
+  const drawn = pub.draws ?? 0;
+  const deckWord = pub.pending ? t.take(pub.pending) : drawn > 0 ? t.drawMore : t.draw;
+  const canStop = mine && !pub.pending && (drawn > 0 || pub.deckCount === 0);
 
   const open = pub.open;
   const canCatch = !seating && !over && open != null && open !== me.id && seat >= 0;
@@ -664,6 +809,10 @@ function TableRoom() {
       else if (e.kind === "swap") {
         fly(4, handsPose(e.by), handsPose(e.target), `${e.n}:a`);
         fly(4, handsPose(e.target), handsPose(e.by), `${e.n}:b`, 0.05);
+      } else if (e.kind === "wave") {
+        // Every hand slides on one seat the way play goes.
+        const n = players.length;
+        players.forEach((p, i) => fly(3, handsPose(p.id), handsPose(players[(((i + pub.dir) % n) + n) % n].id), `${e.n}:${p.id}`, 0.35 + i * 0.04));
       }
     }
     if (add.length) setFlights((now) => [...now, ...add]);
@@ -671,7 +820,7 @@ function TableRoom() {
   const flown = useCallback((key: string) => setFlights((now) => now.filter((f) => f.key !== key)), []);
   const newest = useCallback(
     (card: Card): Pose | null => {
-      if (!lastPlay || lastPlay.card.id !== card.id) return null;
+      if (!lastPlay || (lastPlay.card.id !== card.id && !lastPlay.also?.some((c) => c.id === card.id))) return null;
       return lastPlay.by === me.id ? myPose(card.id) : handsPose(lastPlay.by);
     },
     [lastPlay, me.id, myPose, handsPose],
@@ -792,15 +941,16 @@ function TableRoom() {
                 data-live={mine && !busy}
                 onClick={() => {
                   playSound("tap");
-                  void send(drew != null ? { type: "keep" } : { type: "draw" });
+                  haptic(6);
+                  void send({ type: "draw" });
                 }}
-                aria-label={drew != null ? t.keep : pub.pending ? t.take(pub.pending) : t.draw}
+                aria-label={deckWord}
               />
             }
           />
           {mine && deckLabel && (
             <span className="kit-deck-label" style={{ left: deckLabel.x, top: deckLabel.y }}>
-              {drew != null ? t.keep : pub.pending ? t.take(pub.pending) : t.draw}
+              {deckWord}
             </span>
           )}
           {!seating && !over && turnSpot && <Censer sc={sc} at={turnSpot} since={pub.turnAt} timer={pub.settings.timer} mine={mine} />}
@@ -848,7 +998,7 @@ function TableRoom() {
             );
           })}
           {pileAt && <div className="kit-pile-spot" data-tour="pile" style={{ left: pileAt.x, top: pileAt.y, width: cardW(sc) * pileAt.s * 1.5, height: cardW(sc) * pileAt.s }} />}
-          {pileAt && <Splash played={lastPlay} at={pileAt} size={cardW(sc) * pileAt.s * 1.5} />}
+          {pileAt && <Splash played={lastPlay} at={pileAt} size={cardW(sc) * pileAt.s * 1.5} width={sc.w} />}
           <Stamps log={pub.log} me={me.id} where={stampAt} />
         </div>
       )}
@@ -877,6 +1027,24 @@ function TableRoom() {
       <div ref={handBox} className="kit-hand" data-seat={me.id} data-tour={hand ? "hand" : undefined}>
         <AnimatePresence>
           {picking?.kind === "color" && <ColorPicker key="color" onPick={(color) => void send({ type: "card", card: picking.card, color })} onClose={() => setPicking(null)} />}
+          {canStop && !picking && (
+            <motion.button
+              key="done"
+              type="button"
+              className="kit-done"
+              data-tour="done"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 12, transition: { duration: 0.15 } }}
+              disabled={busy}
+              onClick={() => {
+                playSound("tap");
+                void send({ type: "keep" });
+              }}
+            >
+              {t.done}
+            </motion.button>
+          )}
           {choosing && (
             <motion.button
               key="cancel"
@@ -914,6 +1082,7 @@ function TableRoom() {
                         data-fit={ok}
                         data-dim={mine && !ok}
                         data-drawn={c.id === drew}
+                        data-face={typeof c.face === "number" ? undefined : c.face}
                         data-picked={picking?.card === c.id}
                         disabled={!ok || busy}
                         onClick={() => choose(c)}
